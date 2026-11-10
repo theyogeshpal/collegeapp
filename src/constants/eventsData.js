@@ -264,3 +264,93 @@ export const ALL_STORIES_PAGE_DATA = {
   latestChroniclesHeading: 'Latest Alumni Chronicles',
   latestChroniclesSub: 'Explore memories, impact reflections, and journeys from our community',
 };
+
+// ========================================================
+// SYNCED EVENT DATASETS (Screenshots 1, 2, 3, 4)
+// ========================================================
+
+// 1. All Events (1:1 with Screenshot 4: alumni.vcsguuhf.ac.in/event/all-event)
+export const ALL_EVENTS_LIST = [
+  {
+    id: 'evt-1',
+    title: 'Walnut Nursery Establishment and Propagation Techniques for Sustainable Agroforestry',
+    category: 'All',
+    type: 'Free',
+    dateTime: '8th November, 12:00:00 AM',
+    location: 'MTC Pratapnagar',
+    totalSeats: 300,
+    availableSeats: 215,
+    description: 'Practical training on walnut rootstock propagation, canopy management, and organic nursery establishment for hill farmers and horticulture graduates.',
+  },
+  {
+    id: 'evt-2',
+    title: 'Career Journey of Alumni',
+    category: 'All',
+    type: 'Paid',
+    dateTime: '12th April, 10:00:00 AM',
+    location: 'Bharsar',
+    totalSeats: 200,
+    availableSeats: 85,
+    description: 'An interactive seminar featuring distinguished alumni sharing insights on civil services, agribusiness ventures, and overseas research fellowships.',
+  },
+  {
+    id: 'evt-3',
+    title: 'Alumni Get Together',
+    category: 'Reunions',
+    type: 'Free',
+    dateTime: '5th April, 06:00:00 PM',
+    location: 'Dehradun',
+    totalSeats: 150,
+    availableSeats: 40,
+    description: 'Annual evening gathering for VCSG UUHF alumni based in Dehradun and Rishikesh chapters. Cultural performances and dinner.',
+  },
+  {
+    id: 'evt-4',
+    title: 'Alumni Meet',
+    category: 'Reunions',
+    type: 'Free',
+    dateTime: '5th April, 10:00:00 AM',
+    location: 'VCSG UUHF, Bharsar',
+    totalSeats: 400,
+    availableSeats: 160,
+    description: 'General body conclave of the VCSG UUHF Alumni Association held at the main academic auditorium in Bharsar campus.',
+  },
+];
+
+// 2. My Events (1:1 with Screenshot 3: alumni.vcsguuhf.ac.in/event/my-event)
+export const MY_EVENTS_LIST = [
+  {
+    id: 'my-evt-1',
+    title: 'Career Journey of Alumni',
+    category: 'All',
+    type: 'Paid',
+    dateTime: '12th April, 10:00:00 AM',
+    location: 'Bharsar',
+    status: 'Approved',
+    totalSeats: 200,
+  },
+  {
+    id: 'my-evt-2',
+    title: 'Alumni Get Together',
+    category: 'Reunions',
+    type: 'Free',
+    dateTime: '5th April, 06:00:00 PM',
+    location: 'Dehradun',
+    status: 'Approved',
+    totalSeats: 150,
+  },
+  {
+    id: 'my-evt-3',
+    title: 'Alumni Meet',
+    category: 'Reunions',
+    type: 'Free',
+    dateTime: '5th April, 10:00:00 AM',
+    location: 'VCSG UUHF, Bharsar',
+    status: 'Approved',
+    totalSeats: 400,
+  },
+];
+
+// 3. Pending Events (1:1 with Screenshot 2: alumni.vcsguuhf.ac.in/admin/event/pending)
+export const PENDING_EVENTS_LIST = [];
+

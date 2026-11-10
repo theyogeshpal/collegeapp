@@ -8,125 +8,120 @@ import {
   TouchableOpacity,
   Dimensions,
   Alert,
-  KeyboardAvoidingView,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
+import { ALL_EVENTS_LIST } from '../constants/eventsData';
+import { COLORS } from '../constants/theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-// 4 Exact Records Read from Screenshot (media_1794218350777_7b2b4b6a.png)
-const ALL_EVENTS_DATA = [
-  {
-    id: 'event-1',
-    title: 'Walnut Nursery Establishment and Propagation Techniques for Sustainable Agroforestry',
-    category: 'All',
-    type: 'Free',
-    dateTime: '8th November, 12:00:00 AM',
-    location: 'MTC Pratapnagar',
-  },
-  {
-    id: 'event-2',
-    title: 'Career Journey of Alumni',
-    category: 'All',
-    type: 'Paid',
-    dateTime: '12th April, 10:00:00 AM',
-    location: 'Bharsar',
-  },
-  {
-    id: 'event-3',
-    title: 'Alumni Get Together',
-    category: 'Reunions',
-    type: 'Free',
-    dateTime: '5th April, 06:00:00 PM',
-    location: 'Dehradun',
-  },
-  {
-    id: 'event-4',
-    title: 'Alumni Meet',
-    category: 'Reunions',
-    type: 'Free',
-    dateTime: '5th April, 10:00:00 AM',
-    location: 'VCSG UUHF, Bharsar',
-  },
-];
-
+/**
+ * All Event Screen
+ * 1:1 match with Screenshot 4 (alumni.vcsguuhf.ac.in/event/all-event)
+ * Core academic blue design system (#0B3B82)
+ */
 export default function AllEventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
+  );
+
+  const [allEvents, setAllEvents] = useState(ALL_EVENTS_LIST);
   const [searchQuery, setSearchQuery] = useState('');
+  const [entriesPerPage, setEntriesPerPage] = useState(10);
+  const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
 
   const filteredEvents = useMemo(() => {
-    if (!searchQuery.trim()) return ALL_EVENTS_DATA;
-    const q = searchQuery.toLowerCase();
-    return ALL_EVENTS_DATA.filter(
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return allEvents;
+    return allEvents.filter(
       (item) =>
         item.title.toLowerCase().includes(q) ||
-        item.location.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
+        item.category.toLowerCase().includes(q) ||
+        item.location.toLowerCase().includes(q)
     );
-  }, [searchQuery]);
+  }, [allEvents, searchQuery]);
 
-  const handleReservation = (event) => {
+  const handleReservation = (item) => {
     Alert.alert(
       'Event Reservation',
-      `Would you like to reserve a seat for:\n\n"${event.title}"\n\nDate: ${event.dateTime}\nLocation: ${event.location}\nType: ${event.type}`,
+      `Reserve seat for "${item.title}"?\n\nDate: ${item.dateTime}\nLocation: ${item.location}\nType: ${item.type}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Confirm Reservation',
-          onPress: () =>
+          onPress: () => {
             Alert.alert(
               'Reservation Confirmed!',
-              `Your pass for "${event.title}" has been issued. Check My Tickets for details.`
-            ),
+              `Your reservation for "${item.title}" has been registered. View your ticket pass under My Tickets.`,
+              [
+                {
+                  text: 'View Ticket',
+                  onPress: () => router.push('/my-tickets'),
+                },
+                { text: 'Done', style: 'cancel' },
+              ]
+            );
+          },
         },
       ]
     );
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
-    >
-      {/* 1. TOP NAVBAR */}
-      <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
+    <View style={styles.screen}>
+      <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
+
+      {/* Top App Bar */}
+      <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={20} color="#071D3F" />
+          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.navBarTitle}>All Event</Text>
+
+        <View style={styles.topBarCenter}>
+          <Text style={styles.topBarTitle}>VCSG UUHF</Text>
+          <Text style={styles.topBarSubtitle}>UNIVERSITY EVENTS DIRECTORY</Text>
+        </View>
+
         <TouchableOpacity
-          style={styles.createShortcutBtn}
+          style={styles.topBarHomeBtn}
           onPress={() => router.push('/create-event')}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
         >
-          <Ionicons name="add" size={18} color="#0B3B82" />
+          <Ionicons name="add" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 60 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
       >
-        {/* Main Table Card Wrapper matching Web */}
-        <View style={styles.tableCardContainer}>
-          <Text style={styles.pageHeading}>All Event</Text>
+        {/* Page Title Row matching Screenshot 4 */}
+        <View style={styles.pageHeaderRow}>
+          <View>
+            <Text style={styles.pageTitle}>All Event</Text>
+            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/event/all-event</Text>
+          </View>
+        </View>
 
-          {/* Search Bar & Entries Count Row */}
-          <View style={styles.searchFilterRow}>
+        {/* Card Container */}
+        <View style={styles.cardContainer}>
+          {/* Controls Bar: Search & Entries */}
+          <View style={styles.controlsRow}>
             <View style={styles.searchBox}>
-              <Ionicons name="search" size={16} color="#64748B" style={{ marginRight: 8 }} />
+              <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search all event"
@@ -134,365 +129,443 @@ export default function AllEventsScreen() {
                 value={searchQuery}
                 onChangeText={setSearchQuery}
               />
-              {searchQuery ? (
+              {searchQuery.length > 0 && (
                 <TouchableOpacity onPress={() => setSearchQuery('')}>
                   <Ionicons name="close-circle" size={16} color="#94A3B8" />
                 </TouchableOpacity>
-              ) : null}
+              )}
             </View>
 
-            <View style={styles.entriesBadge}>
+            <View style={styles.entriesWrapper}>
               <Text style={styles.entriesLabel}>Show</Text>
-              <View style={styles.entriesCountBox}>
-                <Text style={styles.entriesCountText}>10</Text>
-              </View>
+              <TouchableOpacity
+                style={styles.entriesPill}
+                onPress={() => setShowEntriesDropdown(!showEntriesDropdown)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.entriesPillText}>{entriesPerPage}</Text>
+                <Ionicons name="chevron-down" size={12} color="#475569" style={{ marginLeft: 4 }} />
+              </TouchableOpacity>
               <Text style={styles.entriesLabel}>entries</Text>
             </View>
           </View>
 
-          {/* Table Header Labels Bar */}
+          {showEntriesDropdown && (
+            <View style={styles.entriesDropdownMenu}>
+              {[10, 25, 50, 100].map((num) => (
+                <TouchableOpacity
+                  key={num}
+                  style={[
+                    styles.entriesDropdownItem,
+                    entriesPerPage === num && styles.entriesDropdownItemActive,
+                  ]}
+                  onPress={() => {
+                    setEntriesPerPage(num);
+                    setShowEntriesDropdown(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.entriesDropdownText,
+                      entriesPerPage === num && styles.entriesDropdownTextActive,
+                    ]}
+                  >
+                    {num} entries
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {/* Table Header Row (Exact columns from Screenshot 4) */}
           <View style={styles.tableHeaderRow}>
-            <Text style={[styles.thText, { flex: 2 }]}>EVENT TITLE</Text>
-            <Text style={[styles.thText, { width: 75, textAlign: 'center' }]}>CATEGORY</Text>
-            <Text style={[styles.thText, { width: 55, textAlign: 'center' }]}>TYPE</Text>
+            <Text style={[styles.tableHeaderCell, { flex: 2.3 }]}>Event Title</Text>
+            <Text style={[styles.tableHeaderCell, { flex: 1.1 }]}>Category</Text>
+            <Text style={[styles.tableHeaderCell, { width: 48 }]}>Type</Text>
+            <Text style={[styles.tableHeaderCell, { flex: 1.5 }]}>Date & Time</Text>
+            <Text style={[styles.tableHeaderCell, { flex: 1.2 }]}>Location</Text>
+            <Text style={[styles.tableHeaderCell, styles.tableHeaderCellRight]}>Action</Text>
           </View>
 
-          {/* Table Rows */}
+          {/* Table Rows (4 exact records from Screenshot 4) */}
           {filteredEvents.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Ionicons name="calendar-outline" size={32} color="#CBD5E1" style={{ marginBottom: 6 }} />
-              <Text style={styles.emptyText}>No data available in table</Text>
+            <View style={styles.emptyTableState}>
+              <Text style={styles.emptyTableText}>No events found</Text>
             </View>
           ) : (
-            filteredEvents.map((item, index) => (
-              <View key={item.id} style={styles.tableRowCard}>
-                <View style={styles.rowMainCol}>
+            filteredEvents.slice(0, entriesPerPage).map((item, idx) => (
+              <View
+                key={item.id}
+                style={[
+                  styles.tableDataRow,
+                  idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
+                ]}
+              >
+                <View style={{ flex: 2.3, paddingRight: 6 }}>
                   <Text style={styles.eventTitleText}>{item.title}</Text>
-                  <View style={styles.metaRow}>
-                    <View style={styles.metaItem}>
-                      <Ionicons name="time-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
-                      <Text style={styles.metaText}>{item.dateTime}</Text>
-                    </View>
-                    <View style={styles.metaItem}>
-                      <Ionicons name="location-outline" size={12} color="#E11D48" style={{ marginRight: 4 }} />
-                      <Text style={styles.metaText} numberOfLines={1}>
-                        {item.location}
-                      </Text>
-                    </View>
+                </View>
+
+                {/* Category Pill */}
+                <View style={{ flex: 1.1 }}>
+                  <View style={styles.categoryPill}>
+                    <Text style={styles.categoryPillText}>{item.category}</Text>
                   </View>
                 </View>
 
-                {/* Badges & Reservation Button */}
-                <View style={styles.rowRightCol}>
-                  <View style={styles.badgesGroup}>
-                    <View style={styles.categoryPillYellow}>
-                      <Text style={styles.categoryPillText}>{item.category}</Text>
-                    </View>
-
-                    <View
+                {/* Type Badge */}
+                <View style={{ width: 48 }}>
+                  <View
+                    style={[
+                      styles.typeBadge,
+                      item.type === 'Paid' ? styles.typePaidBadge : styles.typeFreeBadge,
+                    ]}
+                  >
+                    <Text
                       style={[
-                        styles.typePill,
-                        item.type === 'Paid' ? styles.typePillPaid : styles.typePillFree,
+                        styles.typeBadgeText,
+                        item.type === 'Paid' ? styles.typePaidText : styles.typeFreeText,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.typePillText,
-                          item.type === 'Paid' && { color: '#0284C7' },
-                        ]}
-                      >
-                        {item.type}
-                      </Text>
-                    </View>
+                      {item.type}
+                    </Text>
                   </View>
+                </View>
 
+                {/* Date & Time */}
+                <View style={{ flex: 1.5, paddingRight: 4 }}>
+                  <Text style={styles.metaText}>{item.dateTime}</Text>
+                </View>
+
+                {/* Location */}
+                <View style={{ flex: 1.2, paddingRight: 4 }}>
+                  <Text style={styles.metaText}>{item.location}</Text>
+                </View>
+
+                {/* Action: Reservation button matching Screenshot 4 */}
+                <View style={styles.actionCol}>
                   <TouchableOpacity
                     style={styles.reservationBtn}
-                    activeOpacity={0.7}
                     onPress={() => handleReservation(item)}
+                    activeOpacity={0.8}
                   >
                     <Text style={styles.reservationBtnText}>Reservation</Text>
-                    <Ionicons name="chevron-forward" size={12} color="#0B3B82" />
                   </TouchableOpacity>
                 </View>
               </View>
             ))
           )}
 
-          {/* Pagination Footer matching Web */}
-          <View style={styles.paginationFooter}>
-            <Text style={styles.paginationEntriesText}>
-              Showing 1 to {filteredEvents.length} of {ALL_EVENTS_DATA.length} entries
+          {/* Table Footer matching Screenshot 4 */}
+          <View style={styles.tableFooterRow}>
+            <Text style={styles.footerCountText}>
+              Showing 1 to {Math.min(filteredEvents.length, entriesPerPage)} of{' '}
+              {filteredEvents.length} entries
             </Text>
 
-            <View style={styles.paginationNavRow}>
-              <TouchableOpacity style={styles.pageArrowBtn} disabled>
-                <Text style={styles.pageArrowText}>«</Text>
+            <View style={styles.paginationRow}>
+              <TouchableOpacity style={styles.pageBtn} disabled>
+                <Ionicons name="play-back-outline" size={12} color="#94A3B8" />
               </TouchableOpacity>
-              <View style={styles.pageNumberActive}>
-                <Text style={styles.pageNumberActiveText}>1</Text>
+              <View style={styles.activePageBtn}>
+                <Text style={styles.activePageText}>1</Text>
               </View>
-              <TouchableOpacity style={styles.pageArrowBtn} disabled>
-                <Text style={styles.pageArrowText}>»</Text>
+              <TouchableOpacity style={styles.pageBtn} disabled>
+                <Ionicons name="play-forward-outline" size={12} color="#94A3B8" />
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F6F9FD',
+    backgroundColor: '#F8FAFC',
   },
   topBar: {
+    backgroundColor: '#071D3F',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    ...SHADOWS.small,
+    paddingBottom: 14,
   },
   backButton: {
     width: 38,
     height: 38,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navBarTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#071D3F',
+  topBarCenter: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 10,
   },
-  createShortcutBtn: {
+  topBarTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+  },
+  topBarSubtitle: {
+    fontSize: 10,
+    color: '#C89933',
+    fontWeight: '700',
+    marginTop: 2,
+    letterSpacing: 0.4,
+  },
+  topBarHomeBtn: {
     width: 38,
     height: 38,
-    borderRadius: 8,
-    backgroundColor: '#EFF6FF',
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 18,
   },
-  tableCardContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: RADIUS.xl,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...SHADOWS.small,
-  },
-  pageHeading: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#071D3F',
+  pageHeaderRow: {
     marginBottom: 16,
   },
-  searchFilterRow: {
+  pageTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  pageSubtitle: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  cardContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+  },
+  controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
     marginBottom: 16,
+    gap: 12,
   },
   searchBox: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 22,
+    borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: RADIUS.full,
     paddingHorizontal: 14,
-    paddingVertical: Platform.OS === 'ios' ? 8 : 4,
+    paddingVertical: 7,
   },
   searchInput: {
     flex: 1,
-    fontSize: 12.5,
-    color: '#071D3F',
+    fontSize: 13.5,
+    color: '#0F172A',
   },
-  entriesBadge: {
+  entriesWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
   entriesLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
   },
-  entriesCountBox: {
+  entriesPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
-  entriesCountText: {
-    fontSize: 11,
+  entriesPillText: {
+    fontSize: 12,
     fontWeight: '700',
-    color: '#071D3F',
+    color: '#0F172A',
+  },
+  entriesDropdownMenu: {
+    position: 'absolute',
+    top: 60,
+    right: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    zIndex: 99,
+    paddingVertical: 4,
+    width: 110,
+    elevation: 6,
+  },
+  entriesDropdownItem: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  entriesDropdownItemActive: {
+    backgroundColor: '#EFF6FF',
+  },
+  entriesDropdownText: {
+    fontSize: 12,
+    color: '#334155',
+  },
+  entriesDropdownTextActive: {
+    color: '#0B3B82',
+    fontWeight: '700',
   },
   tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  thText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#071D3F',
-    letterSpacing: 0.5,
-  },
-  tableRowCard: {
     paddingVertical: 12,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    backgroundColor: '#FFFFFF',
+    borderBottomColor: '#E2E8F0',
   },
-  rowMainCol: {
-    marginBottom: 8,
-  },
-  eventTitleText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#071D3F',
-    lineHeight: 18,
-    marginBottom: 4,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  metaText: {
-    fontSize: 11,
-    color: '#64748B',
-  },
-  rowRightCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#F8FAFC',
-  },
-  badgesGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  categoryPillYellow: {
-    backgroundColor: '#FEF08A',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  categoryPillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#854D0E',
-  },
-  typePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  typePillFree: {
-    backgroundColor: '#F1F5F9',
-  },
-  typePillPaid: {
-    backgroundColor: '#E0F2FE',
-  },
-  typePillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  reservationBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  reservationBtnText: {
+  tableHeaderCell: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0B3B82',
-    textDecorationLine: 'underline',
+    color: '#334155',
   },
-  emptyContainer: {
+  tableHeaderCellRight: {
+    width: 88,
+    textAlign: 'right',
+  },
+  emptyTableState: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 36,
   },
-  emptyText: {
+  emptyTableText: {
+    fontSize: 13.5,
+    color: '#64748B',
+    fontStyle: 'italic',
+  },
+  tableDataRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  tableRowEven: {
+    backgroundColor: '#FFFFFF',
+  },
+  tableRowOdd: {
+    backgroundColor: '#FCFDFF',
+  },
+  eventTitleText: {
     fontSize: 13,
-    color: '#94A3B8',
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  categoryPill: {
+    backgroundColor: '#EAF3FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+  },
+  categoryPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0B3B82',
+  },
+  typeBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+  },
+  typePaidBadge: {
+    backgroundColor: '#E0F2FE',
+  },
+  typePaidText: {
+    color: '#0284C7',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  typeFreeBadge: {
+    backgroundColor: '#F1F5F9',
+  },
+  typeFreeText: {
+    color: '#64748B',
+    fontSize: 11,
     fontWeight: '600',
   },
-  paginationFooter: {
+  metaText: {
+    fontSize: 11.5,
+    color: '#475569',
+  },
+  actionCol: {
+    width: 88,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  reservationBtn: {
+    backgroundColor: '#0B3B82',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+  },
+  reservationBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  tableFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    paddingTop: 16,
+    marginTop: 6,
   },
-  paginationEntriesText: {
-    fontSize: 11,
+  footerCountText: {
+    fontSize: 12,
     color: '#64748B',
   },
-  paginationNavRow: {
+  paginationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  pageArrowBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+  pageBtn: {
+    width: 26,
+    height: 26,
     borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  pageArrowText: {
-    fontSize: 12,
-    color: '#94A3B8',
-  },
-  pageNumberActive: {
+  activePageBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
     backgroundColor: '#0B3B82',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  pageNumberActiveText: {
+  activePageText: {
     fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',

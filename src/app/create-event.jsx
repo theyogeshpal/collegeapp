@@ -15,6 +15,8 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 
@@ -53,9 +55,51 @@ export default function CreateEventScreen() {
   const [showTypePicker, setShowTypePicker] = useState(false);
 
   // Upload States
-  const [eventBannerSelected, setEventBannerSelected] = useState(false);
-  const [ticketBannerSelected, setTicketBannerSelected] = useState(false);
-  const [fileAttachmentSelected, setFileAttachmentSelected] = useState(false);
+  const [eventBannerUri, setEventBannerUri] = useState(null);
+  const [ticketBannerUri, setTicketBannerUri] = useState(null);
+  const [attachedFileName, setAttachedFileName] = useState('');
+
+  const handlePickEventBanner = async () => {
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        setEventBannerUri(res.assets[0].uri);
+      }
+    } catch {
+      Alert.alert('Gallery', 'Could not open photo gallery.');
+    }
+  };
+
+  const handlePickTicketBanner = async () => {
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        setTicketBannerUri(res.assets[0].uri);
+      }
+    } catch {
+      Alert.alert('Gallery', 'Could not open photo gallery.');
+    }
+  };
+
+  const handlePickDocument = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+      });
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        setAttachedFileName(res.assets[0].name || 'Document Attached');
+      }
+    } catch {
+      Alert.alert('File Manager', 'Could not select document.');
+    }
+  };
 
   const handlePublish = () => {
     if (!title.trim()) {
@@ -321,20 +365,23 @@ export default function CreateEventScreen() {
               Upload Image (jpg, jpeg, png) <Text style={styles.reqStar}>*</Text>
             </Text>
             <TouchableOpacity
-              style={[styles.dropZone, eventBannerSelected && styles.dropZoneActive]}
+              style={[styles.dropZone, Boolean(eventBannerUri) && styles.dropZoneActive]}
               activeOpacity={0.8}
-              onPress={() => setEventBannerSelected(!eventBannerSelected)}
+              onPress={handlePickEventBanner}
             >
-              <Ionicons
-                name={eventBannerSelected ? 'checkmark-circle' : 'cloud-upload-outline'}
-                size={32}
-                color={eventBannerSelected ? '#059669' : '#94A3B8'}
-                style={{ marginBottom: 6 }}
-              />
-              <Text style={styles.dropZoneMainText}>
-                {eventBannerSelected ? 'Event Banner Image Attached ✓' : 'Drag & drop files here'}
-              </Text>
-              <Text style={styles.dropZoneSubText}>Tap to choose from photo gallery</Text>
+              {eventBannerUri ? (
+                <View style={{ alignItems: 'center' }}>
+                  <Image source={{ uri: eventBannerUri }} style={{ width: 120, height: 70, borderRadius: 8, marginBottom: 6 }} />
+                  <Text style={styles.dropZoneMainText}>Event Banner Attached ✓</Text>
+                  <Text style={styles.dropZoneSubText}>Tap to change image</Text>
+                </View>
+              ) : (
+                <View style={{ alignItems: 'center' }}>
+                  <Ionicons name="cloud-upload-outline" size={32} color="#94A3B8" style={{ marginBottom: 6 }} />
+                  <Text style={styles.dropZoneMainText}>Drag & drop files here</Text>
+                  <Text style={styles.dropZoneSubText}>Tap to choose from photo gallery</Text>
+                </View>
+              )}
             </TouchableOpacity>
           </View>
 
@@ -342,20 +389,23 @@ export default function CreateEventScreen() {
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Ticket Image (jpg, jpeg, png)</Text>
             <TouchableOpacity
-              style={[styles.dropZone, ticketBannerSelected && styles.dropZoneActive]}
+              style={[styles.dropZone, Boolean(ticketBannerUri) && styles.dropZoneActive]}
               activeOpacity={0.8}
-              onPress={() => setTicketBannerSelected(!ticketBannerSelected)}
+              onPress={handlePickTicketBanner}
             >
-              <Ionicons
-                name={ticketBannerSelected ? 'checkmark-circle' : 'cloud-upload-outline'}
-                size={32}
-                color={ticketBannerSelected ? '#059669' : '#94A3B8'}
-                style={{ marginBottom: 6 }}
-              />
-              <Text style={styles.dropZoneMainText}>
-                {ticketBannerSelected ? 'Ticket Pass Attached ✓' : 'Drag & drop files here'}
-              </Text>
-              <Text style={styles.dropZoneSubText}>Tap to choose event badge or pass format</Text>
+              {ticketBannerUri ? (
+                <View style={{ alignItems: 'center' }}>
+                  <Image source={{ uri: ticketBannerUri }} style={{ width: 120, height: 70, borderRadius: 8, marginBottom: 6 }} />
+                  <Text style={styles.dropZoneMainText}>Ticket Pass Attached ✓</Text>
+                  <Text style={styles.dropZoneSubText}>Tap to change image</Text>
+                </View>
+              ) : (
+                <View style={{ alignItems: 'center' }}>
+                  <Ionicons name="cloud-upload-outline" size={32} color="#94A3B8" style={{ marginBottom: 6 }} />
+                  <Text style={styles.dropZoneMainText}>Drag & drop files here</Text>
+                  <Text style={styles.dropZoneSubText}>Tap to choose event badge or pass format</Text>
+                </View>
+              )}
             </TouchableOpacity>
           </View>
 
@@ -363,20 +413,22 @@ export default function CreateEventScreen() {
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Upload Files (pdf, doc, docx, xls, xlsx)</Text>
             <TouchableOpacity
-              style={[styles.dropZone, fileAttachmentSelected && styles.dropZoneActive]}
+              style={[styles.dropZone, Boolean(attachedFileName) && styles.dropZoneActive]}
               activeOpacity={0.8}
-              onPress={() => setFileAttachmentSelected(!fileAttachmentSelected)}
+              onPress={handlePickDocument}
             >
               <Ionicons
-                name={fileAttachmentSelected ? 'document-attach' : 'cloud-upload-outline'}
+                name={attachedFileName ? 'document-text' : 'cloud-upload-outline'}
                 size={32}
-                color={fileAttachmentSelected ? '#059669' : '#94A3B8'}
+                color={attachedFileName ? '#0B3B82' : '#94A3B8'}
                 style={{ marginBottom: 6 }}
               />
               <Text style={styles.dropZoneMainText}>
-                {fileAttachmentSelected ? 'Document Circular Attached ✓' : 'Drag & drop files here'}
+                {attachedFileName ? `${attachedFileName} ✓` : 'Drag & drop files here'}
               </Text>
-              <Text style={styles.dropZoneSubText}>Brochures, schedules, itinerary</Text>
+              <Text style={styles.dropZoneSubText}>
+                {attachedFileName ? 'Tap to replace file' : 'Brochures, schedules, itinerary'}
+              </Text>
             </TouchableOpacity>
           </View>
 
