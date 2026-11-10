@@ -40,7 +40,7 @@ export default function AdminHomeScreen() {
 
   // Navigation Drawer State
   const [drawerVisible, setDrawerVisible] = useState(false);
-  const [expandedAccordion, setExpandedAccordion] = useState('my-event');
+  const [expandedAccordion, setExpandedAccordion] = useState(null);
 
   // Active Tab: 'feed' | 'widgets'
   const [activeTab, setActiveTab] = useState('feed');
@@ -778,7 +778,7 @@ export default function AdminHomeScreen() {
                         <Ionicons
                           name={item.icon}
                           size={18}
-                          color={isExpanded ? '#22C55E' : '#94A3B8'}
+                          color={isExpanded ? '#C89933' : '#94A3B8'}
                           style={{ marginRight: 12 }}
                         />
                         <Text
@@ -793,7 +793,7 @@ export default function AdminHomeScreen() {
                         <Ionicons
                           name={isExpanded ? 'chevron-up' : 'chevron-down'}
                           size={15}
-                          color={isExpanded ? '#22C55E' : '#94A3B8'}
+                          color={isExpanded ? '#C89933' : '#94A3B8'}
                         />
                       </TouchableOpacity>
 
@@ -846,7 +846,7 @@ export default function AdminHomeScreen() {
                     <Ionicons
                       name={item.icon}
                       size={18}
-                      color={item.id === 'home' ? '#22C55E' : '#94A3B8'}
+                      color={item.id === 'home' ? '#E5B856' : '#94A3B8'}
                       style={{ marginRight: 12 }}
                     />
                     <Text
@@ -879,7 +879,7 @@ export default function AdminHomeScreen() {
                         <Ionicons
                           name={acc.icon}
                           size={17}
-                          color="#22C55E"
+                          color={isExpanded ? '#C89933' : '#94A3B8'}
                           style={{ marginRight: 10 }}
                         />
                         <Text style={styles.accordionTitleText}>{acc.title}</Text>
@@ -1774,7 +1774,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   drawerItemRowActive: {
-    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+    backgroundColor: 'rgba(200, 153, 51, 0.16)',
   },
   drawerItemText: {
     fontSize: 13,
@@ -1782,7 +1782,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   drawerItemTextActive: {
-    color: '#22C55E',
+    color: '#E5B856',
     fontWeight: '700',
   },
 
