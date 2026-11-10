@@ -354,3 +354,6 @@ export const MY_EVENTS_LIST = [
 // 3. Pending Events (1:1 with Screenshot 2: alumni.vcsguuhf.ac.in/admin/event/pending)
 export const PENDING_EVENTS_LIST = [];
 
+// 4. My Tickets (1:1 with Screenshot alumni.vcsguuhf.ac.in/event/my-ticket)
+export const MY_TICKETS_LIST = [];
+
