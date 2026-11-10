@@ -92,7 +92,7 @@ export default function PendingEventsScreen() {
 
         <View style={styles.topBarCenter}>
           <Text style={styles.topBarTitle}>VCSG UUHF</Text>
-          <Text style={styles.topBarSubtitle}>ADMIN CONSOLE • PENDING APPROVALS</Text>
+          <Text style={styles.topBarSubtitle}>PENDING APPROVALS</Text>
         </View>
 
         <TouchableOpacity
@@ -178,64 +178,82 @@ export default function PendingEventsScreen() {
             </View>
           )}
 
-          {/* Table Header Row (Exact columns from Screenshot 2) */}
-          <View style={styles.tableHeaderRow}>
-            <Text style={[styles.tableHeaderCell, { flex: 2 }]}>Event Title</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1 }]}>Category</Text>
-            <Text style={[styles.tableHeaderCell, { width: 50 }]}>Type</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1.2 }]}>Date & Time</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1 }]}>Location</Text>
-            <Text style={[styles.tableHeaderCell, styles.tableHeaderCellRight]}>Action</Text>
+          {/* Scroll Hint Badge */}
+          <View style={styles.scrollHintBadge}>
+            <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
+            <Text style={styles.scrollHintText}>Swipe horizontally to view all table columns</Text>
           </View>
 
-          {/* Table Content */}
-          {filteredList.length === 0 ? (
-            <View style={styles.emptyTableState}>
-              <Text style={styles.emptyTableText}>No data available in table</Text>
-            </View>
-          ) : (
-            filteredList.slice(0, entriesPerPage).map((item, idx) => (
-              <View
-                key={item.id}
-                style={[
-                  styles.tableDataRow,
-                  idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
-                ]}
-              >
-                <View style={{ flex: 2, paddingRight: 6 }}>
-                  <Text style={styles.eventTitleText}>{item.title}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={styles.categoryPill}>
-                    <Text style={styles.categoryPillText}>{item.category}</Text>
-                  </View>
-                </View>
-                <View style={{ width: 50 }}>
-                  <Text style={styles.typeBadgeText}>{item.type}</Text>
-                </View>
-                <View style={{ flex: 1.2 }}>
-                  <Text style={styles.metaText}>{item.dateTime}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.metaText}>{item.location}</Text>
-                </View>
-                <View style={styles.actionCol}>
-                  <TouchableOpacity
-                    style={[styles.actionIconBtn, { backgroundColor: '#EFF6FF' }]}
-                    onPress={() => handleApprove(item)}
-                  >
-                    <Ionicons name="checkmark" size={15} color="#0B3B82" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionIconBtn, { backgroundColor: '#FEF2F2', marginLeft: 4 }]}
-                    onPress={() => handleReject(item)}
-                  >
-                    <Ionicons name="close" size={15} color="#EF4444" />
-                  </TouchableOpacity>
-                </View>
+          {/* Horizontal Scrollable Table Container */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={true}
+            persistentScrollbar={true}
+            contentContainerStyle={styles.horizontalTableScroll}
+          >
+            <View style={styles.tableInnerWrapper}>
+              {/* Table Header Row (Exact columns from Screenshot 2) */}
+              <View style={styles.tableHeaderRow}>
+                <Text style={[styles.tableHeaderCell, { width: 180 }]}>Event Title</Text>
+                <Text style={[styles.tableHeaderCell, { width: 130 }]}>Category</Text>
+                <Text style={[styles.tableHeaderCell, { width: 80 }]}>Type</Text>
+                <Text style={[styles.tableHeaderCell, { width: 150 }]}>Date & Time</Text>
+                <Text style={[styles.tableHeaderCell, { width: 140 }]}>Location</Text>
+                <Text style={[styles.tableHeaderCell, { width: 90, textAlign: 'center' }]}>Action</Text>
               </View>
-            ))
-          )}
+
+              {/* Table Content */}
+              {filteredList.length === 0 ? (
+                <View style={styles.emptyTableState}>
+                  <Text style={styles.emptyTableText}>No data available in table</Text>
+                </View>
+              ) : (
+                filteredList.slice(0, entriesPerPage).map((item, idx) => (
+                  <View
+                    key={item.id}
+                    style={[
+                      styles.tableDataRow,
+                      idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
+                    ]}
+                  >
+                    <View style={{ width: 180, paddingRight: 10 }}>
+                      <Text style={styles.eventTitleText}>{item.title}</Text>
+                    </View>
+                    <View style={{ width: 130 }}>
+                      <View style={styles.categoryPill}>
+                        <Text style={styles.categoryPillText}>{item.category}</Text>
+                      </View>
+                    </View>
+                    <View style={{ width: 80 }}>
+                      <Text style={styles.typeBadgeText}>{item.type}</Text>
+                    </View>
+                    <View style={{ width: 150, paddingRight: 6 }}>
+                      <Text style={styles.metaText}>{item.dateTime}</Text>
+                    </View>
+                    <View style={{ width: 140, paddingRight: 6 }}>
+                      <Text style={styles.metaText}>{item.location}</Text>
+                    </View>
+                    <View style={[styles.actionCol, { width: 90, justifyContent: 'center' }]}>
+                      <TouchableOpacity
+                        style={[styles.actionIconBtn, { backgroundColor: '#EFF6FF' }]}
+                        onPress={() => handleApprove(item)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="checkmark" size={15} color="#0B3B82" />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionIconBtn, { backgroundColor: '#FEF2F2', marginLeft: 6 }]}
+                        onPress={() => handleReject(item)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="close" size={15} color="#EF4444" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))
+              )}
+            </View>
+          </ScrollView>
 
           {/* Table Footer matching Screenshot 2 */}
           <View style={styles.tableFooterRow}>
@@ -408,6 +426,29 @@ const styles = StyleSheet.create({
     color: '#0B3B82',
     fontWeight: '700',
   },
+  scrollHintBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
+  },
+  scrollHintText: {
+    fontSize: 11,
+    color: '#0B3B82',
+    fontWeight: '600',
+  },
+  horizontalTableScroll: {
+    paddingBottom: 6,
+  },
+  tableInnerWrapper: {
+    minWidth: 770,
+  },
   tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -417,6 +458,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
+    minWidth: 770,
   },
   tableHeaderCell: {
     fontSize: 12,
@@ -424,10 +466,11 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   tableHeaderCellRight: {
-    width: 60,
-    textAlign: 'right',
+    width: 90,
+    textAlign: 'center',
   },
   emptyTableState: {
+    width: 770,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 36,

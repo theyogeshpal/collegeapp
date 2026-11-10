@@ -177,83 +177,99 @@ export default function AllEventsScreen() {
             </View>
           )}
 
-          {/* Table Header Row (Exact columns from Screenshot 4) */}
-          <View style={styles.tableHeaderRow}>
-            <Text style={[styles.tableHeaderCell, { flex: 2.3 }]}>Event Title</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1.1 }]}>Category</Text>
-            <Text style={[styles.tableHeaderCell, { width: 48 }]}>Type</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1.5 }]}>Date & Time</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1.2 }]}>Location</Text>
-            <Text style={[styles.tableHeaderCell, styles.tableHeaderCellRight]}>Action</Text>
+          {/* Scroll Hint Badge */}
+          <View style={styles.scrollHintBadge}>
+            <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
+            <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
           </View>
 
-          {/* Table Rows (4 exact records from Screenshot 4) */}
-          {filteredEvents.length === 0 ? (
-            <View style={styles.emptyTableState}>
-              <Text style={styles.emptyTableText}>No events found</Text>
-            </View>
-          ) : (
-            filteredEvents.slice(0, entriesPerPage).map((item, idx) => (
-              <View
-                key={item.id}
-                style={[
-                  styles.tableDataRow,
-                  idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
-                ]}
-              >
-                <View style={{ flex: 2.3, paddingRight: 6 }}>
-                  <Text style={styles.eventTitleText}>{item.title}</Text>
-                </View>
+          {/* Horizontal Scrollable Table Container */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={true}
+            persistentScrollbar={true}
+            contentContainerStyle={styles.horizontalTableScroll}
+          >
+            <View style={styles.tableInnerWrapper}>
+              {/* Table Header Row (Exact columns from Screenshot 4) */}
+              <View style={styles.tableHeaderRow}>
+                <Text style={[styles.tableHeaderCell, { width: 180 }]}>Event Title</Text>
+                <Text style={[styles.tableHeaderCell, { width: 120 }]}>Category</Text>
+                <Text style={[styles.tableHeaderCell, { width: 80 }]}>Type</Text>
+                <Text style={[styles.tableHeaderCell, { width: 150 }]}>Date & Time</Text>
+                <Text style={[styles.tableHeaderCell, { width: 130 }]}>Location</Text>
+                <Text style={[styles.tableHeaderCell, { width: 110, textAlign: 'center' }]}>Action</Text>
+              </View>
 
-                {/* Category Pill */}
-                <View style={{ flex: 1.1 }}>
-                  <View style={styles.categoryPill}>
-                    <Text style={styles.categoryPillText}>{item.category}</Text>
-                  </View>
+              {/* Table Rows (4 exact records from Screenshot 4) */}
+              {filteredEvents.length === 0 ? (
+                <View style={styles.emptyTableState}>
+                  <Text style={styles.emptyTableText}>No events found</Text>
                 </View>
-
-                {/* Type Badge */}
-                <View style={{ width: 48 }}>
+              ) : (
+                filteredEvents.slice(0, entriesPerPage).map((item, idx) => (
                   <View
+                    key={item.id}
                     style={[
-                      styles.typeBadge,
-                      item.type === 'Paid' ? styles.typePaidBadge : styles.typeFreeBadge,
+                      styles.tableDataRow,
+                      idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.typeBadgeText,
-                        item.type === 'Paid' ? styles.typePaidText : styles.typeFreeText,
-                      ]}
-                    >
-                      {item.type}
-                    </Text>
+                    <View style={{ width: 180, paddingRight: 10 }}>
+                      <Text style={styles.eventTitleText}>{item.title}</Text>
+                    </View>
+
+                    {/* Category Pill */}
+                    <View style={{ width: 120 }}>
+                      <View style={styles.categoryPill}>
+                        <Text style={styles.categoryPillText}>{item.category}</Text>
+                      </View>
+                    </View>
+
+                    {/* Type Badge */}
+                    <View style={{ width: 80 }}>
+                      <View
+                        style={[
+                          styles.typeBadge,
+                          item.type === 'Paid' ? styles.typePaidBadge : styles.typeFreeBadge,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.typeBadgeText,
+                            item.type === 'Paid' ? styles.typePaidText : styles.typeFreeText,
+                          ]}
+                        >
+                          {item.type}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Date & Time */}
+                    <View style={{ width: 150, paddingRight: 6 }}>
+                      <Text style={styles.metaText}>{item.dateTime}</Text>
+                    </View>
+
+                    {/* Location */}
+                    <View style={{ width: 130, paddingRight: 6 }}>
+                      <Text style={styles.metaText}>{item.location}</Text>
+                    </View>
+
+                    {/* Action: Reservation button matching Screenshot 4 */}
+                    <View style={[styles.actionCol, { width: 110, justifyContent: 'center' }]}>
+                      <TouchableOpacity
+                        style={styles.reservationBtn}
+                        onPress={() => handleReservation(item)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.reservationBtnText}>Reservation</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-
-                {/* Date & Time */}
-                <View style={{ flex: 1.5, paddingRight: 4 }}>
-                  <Text style={styles.metaText}>{item.dateTime}</Text>
-                </View>
-
-                {/* Location */}
-                <View style={{ flex: 1.2, paddingRight: 4 }}>
-                  <Text style={styles.metaText}>{item.location}</Text>
-                </View>
-
-                {/* Action: Reservation button matching Screenshot 4 */}
-                <View style={styles.actionCol}>
-                  <TouchableOpacity
-                    style={styles.reservationBtn}
-                    onPress={() => handleReservation(item)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.reservationBtnText}>Reservation</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))
-          )}
+                ))
+              )}
+            </View>
+          </ScrollView>
 
           {/* Table Footer matching Screenshot 4 */}
           <View style={styles.tableFooterRow}>
@@ -430,6 +446,29 @@ const styles = StyleSheet.create({
     color: '#0B3B82',
     fontWeight: '700',
   },
+  scrollHintBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
+  },
+  scrollHintText: {
+    fontSize: 11,
+    color: '#0B3B82',
+    fontWeight: '600',
+  },
+  horizontalTableScroll: {
+    paddingBottom: 6,
+  },
+  tableInnerWrapper: {
+    minWidth: 770,
+  },
   tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -439,6 +478,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
+    minWidth: 770,
   },
   tableHeaderCell: {
     fontSize: 12,
@@ -446,10 +486,11 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   tableHeaderCellRight: {
-    width: 88,
-    textAlign: 'right',
+    width: 110,
+    textAlign: 'center',
   },
   emptyTableState: {
+    width: 770,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 36,

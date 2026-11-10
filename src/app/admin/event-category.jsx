@@ -141,7 +141,7 @@ export default function EventCategoryScreen() {
 
         <View style={styles.topBarCenter}>
           <Text style={styles.topBarTitle}>VCSG UUHF</Text>
-          <Text style={styles.topBarSubtitle}>ADMIN CONSOLE • EVENT MANAGEMENT</Text>
+          <Text style={styles.topBarSubtitle}>EVENT MANAGEMENT</Text>
         </View>
 
         <TouchableOpacity

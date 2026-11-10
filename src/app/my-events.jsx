@@ -180,105 +180,121 @@ export default function MyEventsScreen() {
             </View>
           )}
 
-          {/* Table Header Row (Exact columns from Screenshot 3) */}
-          <View style={styles.tableHeaderRow}>
-            <Text style={[styles.tableHeaderCell, { flex: 2.2 }]}>Event Title</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1.1 }]}>Category</Text>
-            <Text style={[styles.tableHeaderCell, { width: 48 }]}>Type</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1.4 }]}>Date & Time</Text>
-            <Text style={[styles.tableHeaderCell, { flex: 1.2 }]}>Location</Text>
-            <Text style={[styles.tableHeaderCell, { width: 75 }]}>Status</Text>
-            <Text style={[styles.tableHeaderCell, styles.tableHeaderCellRight]}>Action</Text>
+          {/* Scroll Hint Badge */}
+          <View style={styles.scrollHintBadge}>
+            <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
+            <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
           </View>
 
-          {/* Table Rows (3 exact records from Screenshot 3) */}
-          {filteredEvents.length === 0 ? (
-            <View style={styles.emptyTableState}>
-              <Text style={styles.emptyTableText}>No events found</Text>
-            </View>
-          ) : (
-            filteredEvents.slice(0, entriesPerPage).map((item, idx) => (
-              <View
-                key={item.id}
-                style={[
-                  styles.tableDataRow,
-                  idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
-                ]}
-              >
-                <View style={{ flex: 2.2, paddingRight: 6 }}>
-                  <Text style={styles.eventTitleText}>{item.title}</Text>
-                </View>
+          {/* Horizontal Scrollable Table Container */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={true}
+            persistentScrollbar={true}
+            contentContainerStyle={styles.horizontalTableScroll}
+          >
+            <View style={styles.tableInnerWrapper}>
+              {/* Table Header Row (Exact columns from Screenshot 3) */}
+              <View style={styles.tableHeaderRow}>
+                <Text style={[styles.tableHeaderCell, { width: 180 }]}>Event Title</Text>
+                <Text style={[styles.tableHeaderCell, { width: 120 }]}>Category</Text>
+                <Text style={[styles.tableHeaderCell, { width: 75 }]}>Type</Text>
+                <Text style={[styles.tableHeaderCell, { width: 150 }]}>Date & Time</Text>
+                <Text style={[styles.tableHeaderCell, { width: 130 }]}>Location</Text>
+                <Text style={[styles.tableHeaderCell, { width: 95 }]}>Status</Text>
+                <Text style={[styles.tableHeaderCell, { width: 100, textAlign: 'center' }]}>Action</Text>
+              </View>
 
-                {/* Category Pill */}
-                <View style={{ flex: 1.1 }}>
-                  <View style={styles.categoryPill}>
-                    <Text style={styles.categoryPillText}>{item.category}</Text>
-                  </View>
+              {/* Table Rows (3 exact records from Screenshot 3) */}
+              {filteredEvents.length === 0 ? (
+                <View style={styles.emptyTableState}>
+                  <Text style={styles.emptyTableText}>No events found</Text>
                 </View>
-
-                {/* Type Badge */}
-                <View style={{ width: 48 }}>
+              ) : (
+                filteredEvents.slice(0, entriesPerPage).map((item, idx) => (
                   <View
+                    key={item.id}
                     style={[
-                      styles.typeBadge,
-                      item.type === 'Paid' ? styles.typePaidBadge : styles.typeFreeBadge,
+                      styles.tableDataRow,
+                      idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.typeBadgeText,
-                        item.type === 'Paid' ? styles.typePaidText : styles.typeFreeText,
-                      ]}
-                    >
-                      {item.type}
-                    </Text>
+                    <View style={{ width: 180, paddingRight: 10 }}>
+                      <Text style={styles.eventTitleText}>{item.title}</Text>
+                    </View>
+
+                    {/* Category Pill */}
+                    <View style={{ width: 120 }}>
+                      <View style={styles.categoryPill}>
+                        <Text style={styles.categoryPillText}>{item.category}</Text>
+                      </View>
+                    </View>
+
+                    {/* Type Badge */}
+                    <View style={{ width: 75 }}>
+                      <View
+                        style={[
+                          styles.typeBadge,
+                          item.type === 'Paid' ? styles.typePaidBadge : styles.typeFreeBadge,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.typeBadgeText,
+                            item.type === 'Paid' ? styles.typePaidText : styles.typeFreeText,
+                          ]}
+                        >
+                          {item.type}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Date & Time */}
+                    <View style={{ width: 150, paddingRight: 6 }}>
+                      <Text style={styles.metaText}>{item.dateTime}</Text>
+                    </View>
+
+                    {/* Location */}
+                    <View style={{ width: 130, paddingRight: 6 }}>
+                      <Text style={styles.metaText}>{item.location}</Text>
+                    </View>
+
+                    {/* Status Approved Badge */}
+                    <View style={{ width: 95 }}>
+                      <View style={styles.statusApprovedBadge}>
+                        <Text style={styles.statusApprovedText}>{item.status}</Text>
+                      </View>
+                    </View>
+
+                    {/* Action Icons (Edit, Delete, Eye View matching Screenshot 3) */}
+                    <View style={[styles.actionCol, { width: 100, justifyContent: 'center' }]}>
+                      <TouchableOpacity
+                        style={styles.actionIconBtn}
+                        onPress={() => handleEdit(item)}
+                        hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
+                      >
+                        <Ionicons name="create-outline" size={15} color="#0B3B82" />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionIconBtn, { marginLeft: 6 }]}
+                        onPress={() => handleDelete(item)}
+                        hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
+                      >
+                        <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionIconBtn, { marginLeft: 6 }]}
+                        onPress={() => handleView(item)}
+                        hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
+                      >
+                        <Ionicons name="eye-outline" size={15} color="#475569" />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-
-                {/* Date & Time */}
-                <View style={{ flex: 1.4, paddingRight: 4 }}>
-                  <Text style={styles.metaText}>{item.dateTime}</Text>
-                </View>
-
-                {/* Location */}
-                <View style={{ flex: 1.2, paddingRight: 4 }}>
-                  <Text style={styles.metaText}>{item.location}</Text>
-                </View>
-
-                {/* Status Approved Badge */}
-                <View style={{ width: 75 }}>
-                  <View style={styles.statusApprovedBadge}>
-                    <Text style={styles.statusApprovedText}>{item.status}</Text>
-                  </View>
-                </View>
-
-                {/* Action Icons (Edit, Delete, Eye View matching Screenshot 3) */}
-                <View style={styles.actionCol}>
-                  <TouchableOpacity
-                    style={styles.actionIconBtn}
-                    onPress={() => handleEdit(item)}
-                    hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
-                  >
-                    <Ionicons name="create-outline" size={15} color="#0B3B82" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionIconBtn, { marginLeft: 4 }]}
-                    onPress={() => handleDelete(item)}
-                    hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
-                  >
-                    <Ionicons name="trash-outline" size={15} color="#DC2626" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionIconBtn, { marginLeft: 4 }]}
-                    onPress={() => handleView(item)}
-                    hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
-                  >
-                    <Ionicons name="eye-outline" size={15} color="#475569" />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))
-          )}
+                ))
+              )}
+            </View>
+          </ScrollView>
 
           {/* Table Footer matching Screenshot 3 */}
           <View style={styles.tableFooterRow}>
@@ -455,6 +471,29 @@ const styles = StyleSheet.create({
     color: '#0B3B82',
     fontWeight: '700',
   },
+  scrollHintBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
+  },
+  scrollHintText: {
+    fontSize: 11,
+    color: '#0B3B82',
+    fontWeight: '600',
+  },
+  horizontalTableScroll: {
+    paddingBottom: 6,
+  },
+  tableInnerWrapper: {
+    minWidth: 850,
+  },
   tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -464,6 +503,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
+    minWidth: 850,
   },
   tableHeaderCell: {
     fontSize: 12,
@@ -471,10 +511,11 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   tableHeaderCellRight: {
-    width: 86,
-    textAlign: 'right',
+    width: 100,
+    textAlign: 'center',
   },
   emptyTableState: {
+    width: 850,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 36,
