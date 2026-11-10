@@ -21,6 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { UNIVERSITY_INFO } from '../../constants/mockData';
 import { useAuth } from '../../context/AuthContext';
+import * as ImagePicker from 'expo-image-picker';
 import {
   ADMIN_SIDEBAR_NAV,
   ADMIN_FEED_POSTS,
@@ -50,6 +51,8 @@ export default function AdminHomeScreen() {
 
   // Post Creator State
   const [newPostText, setNewPostText] = useState('');
+  const [selectedMedia, setSelectedMedia] = useState(null); // { type: 'image' | 'video', uri: string, fileName?: string, duration?: number }
+  const [isPickingMedia, setIsPickingMedia] = useState(false);
   const [postsList, setPostsList] = useState(ADMIN_FEED_POSTS);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -60,9 +63,81 @@ export default function AdminHomeScreen() {
     setExpandedAccordion((prev) => (prev === accordionId ? null : accordionId));
   };
 
+  // Gallery Picker - Images
+  const handlePickImage = async () => {
+    try {
+      setIsPickingMedia(true);
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert(
+          'Permission Required',
+          'Gallery access is required to attach images from your device.'
+        );
+        setIsPickingMedia(false);
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.85,
+      });
+
+      setIsPickingMedia(false);
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setSelectedMedia({
+          type: 'image',
+          uri: asset.uri,
+          fileName: asset.fileName || 'Photo.jpg',
+        });
+      }
+    } catch (err) {
+      setIsPickingMedia(false);
+      Alert.alert('Gallery Error', 'Could not open image gallery: ' + (err.message || ''));
+    }
+  };
+
+  // Gallery Picker - Videos
+  const handlePickVideo = async () => {
+    try {
+      setIsPickingMedia(true);
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert(
+          'Permission Required',
+          'Gallery access is required to attach videos from your device.'
+        );
+        setIsPickingMedia(false);
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        allowsEditing: false,
+      });
+
+      setIsPickingMedia(false);
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setSelectedMedia({
+          type: 'video',
+          uri: asset.uri,
+          fileName: asset.fileName || 'Video.mp4',
+          duration: asset.duration ? Math.round(asset.duration) : null,
+        });
+      }
+    } catch (err) {
+      setIsPickingMedia(false);
+      Alert.alert('Gallery Error', 'Could not open video gallery: ' + (err.message || ''));
+    }
+  };
+
   const handleCreatePost = () => {
-    if (!newPostText.trim()) {
-      Alert.alert('Empty Post', 'Please write something before publishing.');
+    if (!newPostText.trim() && !selectedMedia) {
+      Alert.alert('Empty Post', 'Please write a message or attach a photo/video before publishing.');
       return;
     }
 
@@ -73,6 +148,7 @@ export default function AdminHomeScreen() {
       avatar: user?.avatar || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
       timeAgo: 'Just now',
       content: newPostText.trim(),
+      media: selectedMedia,
       likesCount: 0,
       commentsCount: 0,
       isLiked: false,
@@ -80,7 +156,8 @@ export default function AdminHomeScreen() {
 
     setPostsList([createdPost, ...postsList]);
     setNewPostText('');
-    Alert.alert('Success', 'Your announcement has been broadcast to all alumni.');
+    setSelectedMedia(null);
+    Alert.alert('Success', 'Your post has been broadcast to all alumni.');
   };
 
   const handleLikePost = (postId) => {
@@ -290,20 +367,65 @@ export default function AdminHomeScreen() {
                 onChangeText={setNewPostText}
               />
 
+              {/* Selected Media Preview */}
+              {selectedMedia && (
+                <View style={styles.selectedMediaContainer}>
+                  {selectedMedia.type === 'image' ? (
+                    <View style={styles.mediaPreviewWrapper}>
+                      <Image
+                        source={{ uri: selectedMedia.uri }}
+                        style={styles.selectedMediaImage}
+                        resizeMode="cover"
+                      />
+                      <TouchableOpacity
+                        style={styles.removeMediaBtn}
+                        onPress={() => setSelectedMedia(null)}
+                        activeOpacity={0.8}
+                      >
+                        <Ionicons name="close" size={16} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <View style={styles.videoPreviewWrapper}>
+                      <View style={styles.videoIconCircle}>
+                        <Ionicons name="videocam" size={22} color="#EF4444" />
+                      </View>
+                      <View style={styles.videoMetaInfo}>
+                        <Text style={styles.videoFileName} numberOfLines={1}>
+                          {selectedMedia.fileName || 'Attached Video'}
+                        </Text>
+                        <Text style={styles.videoDurationText}>
+                          {selectedMedia.duration ? `Duration: ${selectedMedia.duration}s` : 'Video clip selected'}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.removeMediaBtnInline}
+                        onPress={() => setSelectedMedia(null)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="close-circle" size={22} color="#EF4444" />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              )}
+
               <View style={styles.createPostActionRow}>
                 <View style={styles.postAttachmentIcons}>
                   <Text style={styles.addPostLabel}>Add to your post:</Text>
                   <TouchableOpacity
-                    style={styles.mediaIconBtn}
-                    onPress={() => Alert.alert('Add Photo', 'Select image from device gallery.')}
+                    style={[styles.mediaIconBtn, selectedMedia?.type === 'image' && styles.mediaIconBtnActive]}
+                    onPress={handlePickImage}
                     activeOpacity={0.7}
+                    disabled={isPickingMedia}
                   >
                     <Ionicons name="image-outline" size={20} color="#10B981" />
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={styles.mediaIconBtn}
-                    onPress={() => Alert.alert('Add Video', 'Select video file to upload.')}
+                    style={[styles.mediaIconBtn, selectedMedia?.type === 'video' && styles.mediaIconBtnActive]}
+                    onPress={handlePickVideo}
                     activeOpacity={0.7}
+                    disabled={isPickingMedia}
                   >
                     <Ionicons name="videocam-outline" size={20} color="#EF4444" />
                   </TouchableOpacity>
@@ -340,7 +462,36 @@ export default function AdminHomeScreen() {
                   </View>
 
                   {/* Card Body */}
-                  <Text style={styles.feedContentText}>{post.content}</Text>
+                  {post.content ? (
+                    <Text style={styles.feedContentText}>{post.content}</Text>
+                  ) : null}
+
+                  {/* Attached Media */}
+                  {post.media?.type === 'image' && (
+                    <View style={styles.feedMediaWrapper}>
+                      <Image
+                        source={{ uri: post.media.uri }}
+                        style={styles.feedPostImage}
+                        resizeMode="cover"
+                      />
+                    </View>
+                  )}
+
+                  {post.media?.type === 'video' && (
+                    <View style={styles.feedVideoCard}>
+                      <View style={styles.videoPlayBadge}>
+                        <Ionicons name="play" size={24} color="#FFFFFF" style={{ marginLeft: 3 }} />
+                      </View>
+                      <View style={styles.feedVideoOverlayInfo}>
+                        <Text style={styles.feedVideoTitle} numberOfLines={1}>
+                          {post.media.fileName || 'Attached Video'}
+                        </Text>
+                        {post.media.duration && (
+                          <Text style={styles.feedVideoDuration}>{post.media.duration}s</Text>
+                        )}
+                      </View>
+                    </View>
+                  )}
 
                   {/* Card Counters */}
                   <View style={styles.feedStatsRow}>
@@ -1011,8 +1162,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 6,
   },
+  mediaIconBtnActive: {
+    backgroundColor: '#DBEAFE',
+    borderWidth: 1,
+    borderColor: '#0B3B82',
+  },
   postNowBtn: {
-    backgroundColor: '#22C55E',
+    backgroundColor: '#0B3B82',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 10,
@@ -1021,6 +1177,68 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  selectedMediaContainer: {
+    marginTop: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  mediaPreviewWrapper: {
+    position: 'relative',
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  selectedMediaImage: {
+    width: '100%',
+    height: 180,
+    backgroundColor: '#F1F5F9',
+  },
+  removeMediaBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoPreviewWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  videoIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoMetaInfo: {
+    flex: 1,
+    marginHorizontal: 10,
+  },
+  videoFileName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  videoDurationText: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  removeMediaBtnInline: {
+    padding: 6,
   },
 
   // FEED LIST
@@ -1075,7 +1293,66 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#334155',
     lineHeight: 20,
+    marginBottom: 8,
+  },
+  feedMediaWrapper: {
+    marginTop: 6,
     marginBottom: 12,
+    borderRadius: 14,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  feedPostImage: {
+    width: '100%',
+    height: 200,
+    backgroundColor: '#F1F5F9',
+  },
+  feedVideoCard: {
+    marginTop: 6,
+    marginBottom: 12,
+    borderRadius: 14,
+    overflow: 'hidden',
+    height: 180,
+    backgroundColor: '#0F172A',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  videoPlayBadge: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: 'rgba(11, 59, 130, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  feedVideoOverlayInfo: {
+    position: 'absolute',
+    bottom: 8,
+    left: 10,
+    right: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  feedVideoTitle: {
+    fontSize: 12,
+    color: '#FFFFFF',
+    fontWeight: '600',
+    flex: 1,
+  },
+  feedVideoDuration: {
+    fontSize: 11,
+    color: '#CBD5E1',
+    marginLeft: 8,
+    fontWeight: '600',
   },
   feedStatsRow: {
     flexDirection: 'row',

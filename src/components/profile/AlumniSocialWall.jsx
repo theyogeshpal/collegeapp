@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import * as ImagePicker from 'expo-image-picker';
 
 export default function AlumniSocialWall() {
   const router = useRouter();
@@ -19,6 +20,7 @@ export default function AlumniSocialWall() {
 
   // Create Post State
   const [postContent, setPostContent] = useState('');
+  const [selectedMedia, setSelectedMedia] = useState(null);
   const [posts, setPosts] = useState([
     {
       id: 'post-1',
@@ -34,9 +36,55 @@ export default function AlumniSocialWall() {
     },
   ]);
 
+  const handlePickImage = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert('Permission Required', 'Gallery access is required to attach images.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.85,
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setSelectedMedia({
+          type: 'image',
+          uri: result.assets[0].uri,
+        });
+      }
+    } catch (err) {
+      Alert.alert('Gallery Error', 'Could not open image gallery: ' + (err.message || ''));
+    }
+  };
+
+  const handlePickVideo = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert('Permission Required', 'Gallery access is required to attach videos.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        allowsEditing: false,
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setSelectedMedia({
+          type: 'video',
+          uri: result.assets[0].uri,
+          fileName: result.assets[0].fileName || 'Video.mp4',
+        });
+      }
+    } catch (err) {
+      Alert.alert('Gallery Error', 'Could not open video gallery: ' + (err.message || ''));
+    }
+  };
+
   const handleCreatePost = () => {
-    if (!postContent.trim()) {
-      Alert.alert('Empty Post', 'Please write something to share on the alumni wall.');
+    if (!postContent.trim() && !selectedMedia) {
+      Alert.alert('Empty Post', 'Please write something or attach media before posting.');
       return;
     }
 
@@ -47,7 +95,8 @@ export default function AlumniSocialWall() {
       timeAgo: 'Just now',
       avatar: user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
       content: postContent.trim(),
-      image: null,
+      image: selectedMedia?.type === 'image' ? { uri: selectedMedia.uri } : null,
+      video: selectedMedia?.type === 'video' ? selectedMedia : null,
       likes: 0,
       comments: 0,
       isLiked: false,
@@ -55,6 +104,7 @@ export default function AlumniSocialWall() {
 
     setPosts([newPost, ...posts]);
     setPostContent('');
+    setSelectedMedia(null);
     Alert.alert('Post Published', 'Your update has been shared on the VCSG Alumni Network wall.');
   };
 
@@ -104,6 +154,51 @@ export default function AlumniSocialWall() {
           onChangeText={setPostContent}
         />
 
+        {/* Selected Media Preview */}
+        {selectedMedia && (
+          <View style={{ marginTop: 8, marginBottom: 8, position: 'relative' }}>
+            {selectedMedia.type === 'image' ? (
+              <View style={{ borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: '#E2E8F0' }}>
+                <Image source={{ uri: selectedMedia.uri }} style={{ width: '100%', height: 160 }} resizeMode="cover" />
+                <TouchableOpacity
+                  onPress={() => setSelectedMedia(null)}
+                  style={{
+                    position: 'absolute',
+                    top: 6,
+                    right: 6,
+                    backgroundColor: 'rgba(0,0,0,0.65)',
+                    borderRadius: 12,
+                    width: 24,
+                    height: 24,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="close" size={14} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#F1F5F9',
+                  padding: 8,
+                  borderRadius: 10,
+                }}
+              >
+                <Ionicons name="videocam" size={20} color="#3B82F6" style={{ marginRight: 8 }} />
+                <Text style={{ flex: 1, fontSize: 12, color: '#334155' }} numberOfLines={1}>
+                  {selectedMedia.fileName || 'Selected Video'}
+                </Text>
+                <TouchableOpacity onPress={() => setSelectedMedia(null)}>
+                  <Ionicons name="close-circle" size={18} color="#EF4444" />
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        )}
+
         {/* Bottom Bar: Add media + Post Now button */}
         <View style={styles.createPostFooter}>
           <View style={styles.addMediaRow}>
@@ -111,14 +206,14 @@ export default function AlumniSocialWall() {
             <TouchableOpacity
               style={styles.mediaIconBtn}
               activeOpacity={0.7}
-              onPress={() => Alert.alert('Add Photo', 'Select image from your camera or gallery.')}
+              onPress={handlePickImage}
             >
               <Ionicons name="image-outline" size={18} color="#10B981" />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.mediaIconBtn}
               activeOpacity={0.7}
-              onPress={() => Alert.alert('Add Video', 'Select video clip from your storage.')}
+              onPress={handlePickVideo}
             >
               <Ionicons name="videocam-outline" size={18} color="#3B82F6" />
             </TouchableOpacity>
@@ -212,6 +307,45 @@ export default function AlumniSocialWall() {
 
           {post.image ? (
             <Image source={post.image} style={styles.postImage} resizeMode="cover" />
+          ) : null}
+
+          {post.video ? (
+            <View
+              style={{
+                marginTop: 8,
+                borderRadius: 12,
+                backgroundColor: '#0F172A',
+                height: 160,
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+              }}
+            >
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: 'rgba(11, 59, 130, 0.85)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="play" size={20} color="#FFFFFF" style={{ marginLeft: 2 }} />
+              </View>
+              <Text
+                style={{
+                  position: 'absolute',
+                  bottom: 8,
+                  left: 10,
+                  fontSize: 11,
+                  color: '#FFFFFF',
+                  fontWeight: '600',
+                }}
+              >
+                {post.video.fileName || 'Video Attachment'}
+              </Text>
+            </View>
           ) : null}
 
           <View style={styles.postActionsFooter}>
