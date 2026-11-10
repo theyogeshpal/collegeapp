@@ -16,6 +16,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { DEFAULT_EVENT_CATEGORIES } from '../../constants/adminData';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -168,13 +169,13 @@ export default function EventCategoryScreen() {
             </Text>
           </View>
 
-          {/* + Add New Button (Matching Lime Green Button in Screenshot 2) */}
+          {/* + Add New Button (Official Academic Navy Theme) */}
           <TouchableOpacity
             style={styles.addNewBtn}
             onPress={handleOpenAddModal}
             activeOpacity={0.8}
           >
-            <Ionicons name="add" size={18} color="#0F172A" style={{ marginRight: 4 }} />
+            <Ionicons name="add" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
             <Text style={styles.addNewBtnText}>Add New</Text>
           </TouchableOpacity>
         </View>
@@ -476,15 +477,15 @@ const styles = StyleSheet.create({
   addNewBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#A3E635', // VCSG Portal Lime Green matching screenshot
+    backgroundColor: '#0B3B82', // VCSG Official Deep Academic Blue
     paddingVertical: 9,
     paddingHorizontal: 16,
     borderRadius: 10,
     ...Platform.select({
       ios: {
-        shadowColor: '#84CC16',
+        shadowColor: '#082552',
         shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.3,
+        shadowOpacity: 0.25,
         shadowRadius: 5,
       },
       android: {
@@ -495,7 +496,7 @@ const styles = StyleSheet.create({
   addNewBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#FFFFFF',
   },
 
   // 3. TABLE CARD CONTAINER
@@ -701,14 +702,14 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 6,
-    backgroundColor: '#A3E635',
+    backgroundColor: '#0B3B82',
     justifyContent: 'center',
     alignItems: 'center',
   },
   activePageText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#FFFFFF',
   },
 
   // 4. "ADD NEW" / "EDIT" MODAL (Screenshot 3)
@@ -794,7 +795,7 @@ const styles = StyleSheet.create({
     paddingTop: 14,
   },
   saveBtn: {
-    backgroundColor: '#A3E635', // Lime Green matching Screenshot 3
+    backgroundColor: '#0B3B82', // VCSG Official Deep Academic Blue
     paddingVertical: 10,
     paddingHorizontal: 26,
     borderRadius: 10,
@@ -804,6 +805,6 @@ const styles = StyleSheet.create({
   saveBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#FFFFFF',
   },
 });

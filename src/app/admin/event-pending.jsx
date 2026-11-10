@@ -168,7 +168,7 @@ export default function PendingEventsScreen() {
                   onPress={() => handleApprove(item)}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="checkmark" size={16} color="#0F172A" style={{ marginRight: 4 }} />
+                  <Ionicons name="checkmark" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
                   <Text style={styles.approveBtnText}>Approve Event</Text>
                 </TouchableOpacity>
               </View>
@@ -352,10 +352,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#A3E635',
+    backgroundColor: '#0B3B82',
   },
   approveBtnText: {
-    color: '#0F172A',
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
   },

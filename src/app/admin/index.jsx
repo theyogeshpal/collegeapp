@@ -659,7 +659,7 @@ export default function AdminHomeScreen() {
                                 style={[
                                   styles.subItemBullet,
                                   sub.id === 'event-category' && {
-                                    backgroundColor: '#A3E635',
+                                    backgroundColor: '#C89933',
                                   },
                                 ]}
                               />
@@ -667,7 +667,7 @@ export default function AdminHomeScreen() {
                                 style={[
                                   styles.accordionSubText,
                                   sub.id === 'event-category' && {
-                                    color: '#A3E635',
+                                    color: '#E5B856',
                                     fontWeight: '700',
                                   },
                                 ]}
