@@ -1,4 +1,7 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const STORAGE_KEY = '@vcsg_auth_user';
 
 const KNOWN_ACCOUNTS = {
   'bhattshwetafri@gmail.com': {
@@ -77,13 +80,44 @@ const KNOWN_ACCOUNTS = {
 
 const AuthContext = createContext({
   isLoggedIn: false,
+  isLoading: true,
   user: null,
   login: () => {},
   logout: () => {},
+  updateUser: () => {},
 });
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Restore authenticated session from AsyncStorage on app launch
+  useEffect(() => {
+    let isMounted = true;
+    const restoreSession = async () => {
+      try {
+        const storedJson = await AsyncStorage.getItem(STORAGE_KEY);
+        if (storedJson && isMounted) {
+          const parsedUser = JSON.parse(storedJson);
+          if (parsedUser && typeof parsedUser === 'object') {
+            setUser(parsedUser);
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to restore authentication session from AsyncStorage:', err);
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    restoreSession();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const login = (userData) => {
     const rawEmail = (userData?.email || '').trim().toLowerCase();
@@ -94,8 +128,9 @@ export function AuthProvider({ children }) {
       matched?.role === 'Administrator' ||
       matched?.role === 'Super Administrator';
 
+    let u;
     if (matched) {
-      const u = {
+      u = {
         name: matched.name,
         email: rawEmail,
         role: matched.role,
@@ -109,14 +144,12 @@ export function AuthProvider({ children }) {
         membershipId: matched.membershipId,
         avatar: matched.avatar,
       };
-      setUser(u);
-      return u;
     } else {
       // General dynamic user fallback
       const derivedName = userData?.email
         ? userData.email.split('@')[0].toUpperCase()
         : 'Alumni Member';
-      const u = {
+      u = {
         name: userData?.name || derivedName,
         email: userData?.email || 'alumniuuhf@gmail.com',
         role: isExplicitAdmin ? 'Administrator' : 'Alumni Member',
@@ -132,22 +165,44 @@ export function AuthProvider({ children }) {
           ? 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150'
           : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
       };
-      setUser(u);
-      return u;
     }
+
+    setUser(u);
+    // Persist session to AsyncStorage
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(u)).catch((err) => {
+      console.warn('Failed to persist user session to AsyncStorage:', err);
+    });
+
+    return u;
   };
 
   const logout = () => {
     setUser(null);
+    AsyncStorage.removeItem(STORAGE_KEY).catch((err) => {
+      console.warn('Failed to clear user session from AsyncStorage:', err);
+    });
+  };
+
+  const updateUser = (updatedFields) => {
+    setUser((prev) => {
+      if (!prev) return null;
+      const next = { ...prev, ...updatedFields };
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch((err) => {
+        console.warn('Failed to persist updated user session:', err);
+      });
+      return next;
+    });
   };
 
   return (
     <AuthContext.Provider
       value={{
         isLoggedIn: !!user,
+        isLoading,
         user,
         login,
         logout,
+        updateUser,
       }}
     >
       {children}

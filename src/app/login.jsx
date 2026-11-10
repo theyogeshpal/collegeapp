@@ -27,7 +27,18 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { login: authLogin } = useAuth();
+  const { login: authLogin, isLoggedIn, user, isLoading } = useAuth();
+
+  // If already logged in, navigate directly
+  useEffect(() => {
+    if (!isLoading && isLoggedIn && user) {
+      if (user.isAdmin) {
+        router.replace('/admin');
+      } else {
+        router.replace('/(tabs)/profile');
+      }
+    }
+  }, [isLoading, isLoggedIn, user]);
 
   // Form State - Empty by default, 100% stable without focus-hopping
   const [email, setEmail] = useState('');

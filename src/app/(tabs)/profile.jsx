@@ -166,7 +166,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (params?.tab) {
       setActiveTab(params.tab);
-    } else if (isLoggedIn && !activeTab) {
+    } else if (isLoggedIn && (!activeTab || activeTab === 'contributor')) {
       setActiveTab('feed');
     }
   }, [params?.tab, isLoggedIn]);
