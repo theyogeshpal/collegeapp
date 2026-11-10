@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,12 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   Image,
   Dimensions,
   Alert,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -27,40 +29,16 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { login: authLogin } = useAuth();
 
-  // Form State
+  // Form State - Empty by default, 100% stable without focus-hopping
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-
-  // Captcha State (e.g. 3 - 2 = 1, or dynamic)
-  const [captchaNum1, setCaptchaNum1] = useState(8);
-  const [captchaNum2, setCaptchaNum2] = useState(3);
-  const [captchaOperator, setCaptchaOperator] = useState('-'); // '-' or '+'
-  const [captchaAnswer, setCaptchaAnswer] = useState('');
-
-  const refreshCaptcha = () => {
-    const isSub = Math.random() > 0.5;
-    if (isSub) {
-      const n1 = Math.floor(Math.random() * 8) + 3;
-      const n2 = Math.floor(Math.random() * (n1 - 1)) + 1;
-      setCaptchaNum1(n1);
-      setCaptchaNum2(n2);
-      setCaptchaOperator('-');
-    } else {
-      const n1 = Math.floor(Math.random() * 9) + 1;
-      const n2 = Math.floor(Math.random() * 9) + 1;
-      setCaptchaNum1(n1);
-      setCaptchaNum2(n2);
-      setCaptchaOperator('+');
-    }
-    setCaptchaAnswer('');
-  };
 
   const handleForgotPassword = () => {
     Alert.prompt
       ? Alert.prompt(
           'Reset Password',
-          'Enter your registered alumni email address to receive reset instructions:',
+          'Enter your registered email address to receive password reset instructions:',
           [
             { text: 'Cancel', style: 'cancel' },
             {
@@ -68,7 +46,7 @@ export default function LoginScreen() {
               onPress: (val) =>
                 Alert.alert(
                   'Password Reset Sent',
-                  `Instructions have been dispatched to ${val || 'your email'}.`
+                  `Instructions have been dispatched to ${val || email || 'your email'}.`
                 ),
             },
           ],
@@ -77,7 +55,7 @@ export default function LoginScreen() {
         )
       : Alert.alert(
           'Forgot Password',
-          'Please contact the alumni administrative cell at alumni@uuhf.ac.in or 01348-297808 to reset your account credentials.'
+          'Please contact the university administrative cell at alumni@uuhf.ac.in or 01348-297808 to reset your account credentials.'
         );
   };
 
@@ -96,34 +74,20 @@ export default function LoginScreen() {
       return;
     }
 
-    // Verify Captcha
-    const expected =
-      captchaOperator === '+'
-        ? captchaNum1 + captchaNum2
-        : captchaNum1 - captchaNum2;
+    // Role-based authentication via AuthContext
+    const loggedUser = authLogin({ email, password });
 
-    if (parseInt(captchaAnswer.trim(), 10) !== expected) {
-      Alert.alert(
-        'Captcha Error',
-        `Incorrect Captcha answer. Please solve: ${captchaNum1} ${captchaOperator} ${captchaNum2}`
-      );
-      refreshCaptcha();
-      return;
+    const isUserAdmin =
+      loggedUser?.isAdmin ||
+      email.toLowerCase().includes('admin') ||
+      email.toLowerCase() === 'admin@gmail.com' ||
+      email.toLowerCase() === 'superadmin@gmail.com';
+
+    if (isUserAdmin) {
+      router.replace('/admin');
+    } else {
+      router.replace('/(tabs)/profile');
     }
-
-    // Successful login simulation
-    authLogin({ email });
-
-    Alert.alert(
-      'Welcome Back!',
-      `Logged in successfully as ${email}.\nWelcome to the VCSG UUHF Alumni Portal.`,
-      [
-        {
-          text: 'Continue to Portal',
-          onPress: () => router.replace('/(tabs)/profile'),
-        },
-      ]
-    );
   };
 
   return (
@@ -131,273 +95,199 @@ export default function LoginScreen() {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
+      enabled={Platform.OS === 'ios'}
     >
-      {/* 1. TOP NAVBAR HEADER */}
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+      {/* 1. TOP HEADER APP BAR */}
+      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={20} color="#071D3F" />
+          <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
         </TouchableOpacity>
 
-        <Text style={styles.navBarTitle}>Alumni Portal Login</Text>
+        <View style={styles.topBarCenter}>
+          <Text style={styles.topBarTitle}>VCSG UUHF</Text>
+          <Text style={styles.topBarSub}>Central University Portal</Text>
+        </View>
 
         <TouchableOpacity
           style={styles.homeShortcutButton}
           onPress={() => router.push('/(tabs)')}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
         >
-          <Ionicons name="home-outline" size={18} color="#071D3F" />
+          <Ionicons name="home-outline" size={18} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 80 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.cardContainer}>
-          {/* ========================================================
-              LEFT PANEL (Dark Blue Branding Card matching screenshot)
-              ======================================================== */}
-          <LinearGradient
-            colors={['#071D3F', '#0B3B82', '#0A2540']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.leftPanel}
-          >
-            {/* Top row with Logo and ALUMNI GATEWAY badge */}
-            <View style={styles.brandingHeaderRow}>
-              <View style={styles.logoWrap}>
-                <Image
-                  source={UNIVERSITY_INFO.logoImage}
-                  style={styles.logoImage}
-                  resizeMode="contain"
+        {/* ========================================================
+            2. UNIVERSITY HERO BANNER (Matches Website Navy Theme)
+            ======================================================== */}
+        <LinearGradient
+          colors={['#071D3F', '#0B3B82', '#1558B0']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroBanner}
+        >
+          {/* Decorative Background Circles */}
+          <View style={styles.decorCircle1} />
+          <View style={styles.decorCircle2} />
+
+          {/* University Seal / Crest */}
+          <View style={styles.logoBadgeWrap}>
+            <View style={styles.logoCircle}>
+              <Image
+                source={UNIVERSITY_INFO.logoImage}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
+            </View>
+          </View>
+
+          <Text style={styles.heroWelcomeTitle}>Welcome Back</Text>
+          <Text style={styles.heroSubtext}>
+            Veer Chandra Singh Garhwali Uttarakhand University of Horticulture & Forestry
+          </Text>
+
+          <View style={styles.portalTagPill}>
+            <Ionicons name="shield-checkmark" size={13} color="#C89933" style={{ marginRight: 5 }} />
+            <Text style={styles.portalTagText}>Official University Portal</Text>
+          </View>
+        </LinearGradient>
+
+        {/* ========================================================
+            3. CLEAN LOGIN CARD CONTAINER
+            ======================================================== */}
+        <View style={styles.formContainer}>
+          <View style={styles.cardHeader}>
+            <View>
+              <Text style={styles.formTitle}>Log In</Text>
+              <Text style={styles.formSubtitle}>Sign in with your registered account</Text>
+            </View>
+          </View>
+
+          {/* "Don't have an account? Sign up" */}
+          <View style={styles.signupPromptRow}>
+            <Text style={styles.signupPromptText}>Don't have an account? </Text>
+            <TouchableOpacity
+              onPress={() => router.push('/register')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.signupLinkText}>Sign up</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* INPUT 1: EMAIL ADDRESS */}
+          <View style={styles.inputFieldBlock}>
+            <Text style={styles.inputLabel}>Email Address</Text>
+            <View style={styles.inputWrapper}>
+              <View style={styles.inputLeadingIcon}>
+                <Ionicons
+                  name="mail-outline"
+                  size={19}
+                  color="#0B3B82"
                 />
-              </View>
-
-              <View style={styles.gatewayBadge}>
-                <Ionicons name="school" size={11} color="#F7D58B" style={{ marginRight: 4 }} />
-                <Text style={styles.gatewayBadgeText}>ALUMNI GATEWAY</Text>
-              </View>
-            </View>
-
-            {/* University Title & Description */}
-            <Text style={styles.uniTitle}>
-              VCSG Uttarakhand{'\n'}University of Horticulture &{'\n'}Forestry
-            </Text>
-
-            <Text style={styles.uniSubtitle}>
-              Register now to see people who have attended or graduated from a particular school, college or university.
-            </Text>
-
-            <View style={styles.dividerLine} />
-
-            {/* Bottom Campus Info Card */}
-            <View style={styles.bottomCampusBox}>
-              <View style={styles.campusIconBox}>
-                <Ionicons name="business" size={16} color="#F7D58B" />
-              </View>
-              <View style={styles.campusTextBox}>
-                <Text style={styles.campusBoxTitle}>
-                  VCSG Uttarakhand University of Horticulture & Forestry
-                </Text>
-                <Text style={styles.campusBoxLocation}>
-                  📍 Bharsar, Pauri Garhwal (Uttarakhand)
-                </Text>
-              </View>
-            </View>
-          </LinearGradient>
-
-          {/* ========================================================
-              RIGHT PANEL (White Login Form matching screenshot)
-              ======================================================== */}
-          <View style={styles.rightFormPanel}>
-            {/* Sign In Pill Badge */}
-            <View style={styles.signInBadge}>
-              <Text style={styles.signInBadgeText}>SIGN IN</Text>
-            </View>
-
-            {/* Title & Subtitle */}
-            <Text style={styles.formTitle}>Alumni Portal Login</Text>
-            <View style={styles.switchRow}>
-              <Text style={styles.switchQuestion}>Don't have an account? </Text>
-              <TouchableOpacity
-                onPress={() => router.push('/register')}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.switchLink}>Create Account</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* INPUT 1: EMAIL ADDRESS */}
-            <View style={styles.inputGroup}>
-              <View style={styles.labelRow}>
-                <Ionicons name="mail-outline" size={14} color="#0B3B82" style={{ marginRight: 5 }} />
-                <Text style={styles.inputLabel}>
-                  Email Address <Text style={styles.reqStar}>*</Text>
-                </Text>
               </View>
               <TextInput
                 style={styles.textInput}
-                placeholder="Your registered email address"
+                placeholder="Enter your email"
                 placeholderTextColor="#94A3B8"
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete="off"
+                importantForAutofill="no"
+                spellCheck={false}
               />
+              {email.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => setEmail('')}
+                  style={styles.inputTrailingAction}
+                >
+                  <Ionicons name="close-circle" size={16} color="#CBD5E1" />
+                </TouchableOpacity>
+              )}
             </View>
+          </View>
 
-            {/* INPUT 2: PASSWORD */}
-            <View style={styles.inputGroup}>
-              <View style={styles.passwordLabelRow}>
-                <View style={styles.labelRow}>
-                  <Ionicons name="lock-closed-outline" size={14} color="#0B3B82" style={{ marginRight: 5 }} />
-                  <Text style={styles.inputLabel}>
-                    Password <Text style={styles.reqStar}>*</Text>
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleForgotPassword}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.passwordInputWrap}>
-                <TextInput
-                  style={[styles.textInput, { paddingRight: 45 }]}
-                  placeholder="••••••••"
-                  placeholderTextColor="#94A3B8"
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                />
-                <TouchableOpacity
-                  style={styles.eyeIconBtn}
-                  onPress={() => setShowPassword(!showPassword)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={18}
-                    color="#64748B"
-                  />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* INPUT 3: CAPTCHA */}
-            <View style={styles.inputGroup}>
-              <View style={styles.labelRow}>
-                <Ionicons name="shield-checkmark-outline" size={14} color="#0B3B82" style={{ marginRight: 5 }} />
-                <Text style={styles.inputLabel}>
-                  CAPTCHA <Text style={styles.reqStar}>*</Text>
-                </Text>
-              </View>
-
-              <View style={styles.captchaRow}>
-                <View style={styles.captchaMathBox}>
-                  <Text style={styles.captchaMathText}>
-                    {captchaNum1} {captchaOperator} {captchaNum2} =
-                  </Text>
-                </View>
-
-                <TextInput
-                  style={styles.captchaInput}
-                  placeholder="?"
-                  placeholderTextColor="#94A3B8"
-                  keyboardType="number-pad"
-                  value={captchaAnswer}
-                  onChangeText={setCaptchaAnswer}
-                  maxLength={4}
-                />
-
-                <TouchableOpacity
-                  style={styles.captchaRefreshBtn}
-                  onPress={refreshCaptcha}
-                  activeOpacity={0.7}
-                  accessibilityLabel="Refresh Captcha"
-                >
-                  <Ionicons name="refresh-outline" size={18} color="#0B3B82" />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* PRIMARY CTA BUTTON: SIGN IN TO PORTAL */}
-            <TouchableOpacity
-              style={styles.signInButton}
-              activeOpacity={0.85}
-              onPress={handleLogin}
-            >
-              <Ionicons name="log-in-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-              <Text style={styles.signInButtonText}>Sign In to Portal</Text>
-            </TouchableOpacity>
-
-            {/* Quick Fill Test Credentials */}
-            <View style={styles.quickCredentialsBox}>
-              <Text style={styles.quickCredentialsTitle}>⚡ Quick Fill Test Alumni</Text>
-              <View style={styles.quickCredentialsRow}>
-                <TouchableOpacity
-                  style={styles.quickFillPill}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    setEmail('bhattshwetafri@gmail.com');
-                    setPassword('123456789');
-                    const expected =
-                      captchaOperator === '+'
-                        ? captchaNum1 + captchaNum2
-                        : captchaNum1 - captchaNum2;
-                    setCaptchaAnswer(expected.toString());
-                  }}
-                >
-                  <Ionicons name="person" size={12} color="#0B3B82" style={{ marginRight: 4 }} />
-                  <Text style={styles.quickFillText}>SHWETA (Alumni)</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.quickFillPill}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    setEmail('Vm6715115@gmail.com');
-                    setPassword('123456');
-                    const expected =
-                      captchaOperator === '+'
-                        ? captchaNum1 + captchaNum2
-                        : captchaNum1 - captchaNum2;
-                    setCaptchaAnswer(expected.toString());
-                  }}
-                >
-                  <Ionicons name="person" size={12} color="#0B3B82" style={{ marginRight: 4 }} />
-                  <Text style={styles.quickFillText}>Vishal (Alumni)</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Bottom Alternative Link */}
-            <View style={styles.bottomAlternateWrap}>
-              <Text style={styles.bottomAlternateText}>
-                New graduate or degree holder?{' '}
-              </Text>
+          {/* INPUT 2: PASSWORD */}
+          <View style={styles.inputFieldBlock}>
+            <View style={styles.passwordLabelRow}>
+              <Text style={styles.inputLabel}>Password</Text>
               <TouchableOpacity
-                onPress={() => router.push('/register')}
+                onPress={handleForgotPassword}
                 activeOpacity={0.7}
               >
-                <Text style={styles.bottomAlternateLink}>Register Here</Text>
+                <Text style={styles.forgotPasswordLink}>Forgot Password?</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.inputWrapper}>
+              <View style={styles.inputLeadingIcon}>
+                <Ionicons
+                  name="key-outline"
+                  size={19}
+                  color="#0B3B82"
+                />
+              </View>
+              <TextInput
+                style={[styles.textInput, { paddingRight: 44 }]}
+                placeholder="••••••••••••"
+                placeholderTextColor="#94A3B8"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                importantForAutofill="no"
+                spellCheck={false}
+              />
+              <TouchableOpacity
+                style={styles.eyeToggleBtn}
+                onPress={() => setShowPassword(!showPassword)}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={19}
+                  color={showPassword ? '#0B3B82' : '#94A3B8'}
+                />
               </TouchableOpacity>
             </View>
           </View>
-        </View>
 
-        <View style={{ height: 40 }} />
+          {/* PRIMARY LOGIN BUTTON */}
+          <TouchableOpacity
+            style={styles.primaryLoginBtn}
+            activeOpacity={0.85}
+            onPress={handleLogin}
+          >
+            <LinearGradient
+              colors={['#071D3F', '#0B3B82', '#1558B0']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.loginBtnGradient}
+            >
+              <Text style={styles.primaryLoginBtnText}>Log In</Text>
+              <View style={styles.loginBtnArrowCircle}>
+                <Ionicons name="arrow-forward" size={16} color="#0B3B82" />
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
+
+        
+          
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -408,35 +298,44 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F6F9FD',
   },
+
+  // 1. TOP NAVBAR
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md,
-    paddingBottom: 10,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(11, 59, 130, 0.08)',
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: 14,
+    backgroundColor: '#071D3F',
   },
   backButton: {
     width: 38,
     height: 38,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navBarTitle: {
+  topBarCenter: {
+    alignItems: 'center',
+  },
+  topBarTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#071D3F',
-    letterSpacing: 0.3,
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+  },
+  topBarSub: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#93C5FD',
+    marginTop: 1,
   },
   homeShortcutButton: {
     width: 38,
     height: 38,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -445,314 +344,303 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: SPACING.md,
-    paddingTop: SPACING.lg,
+    flexGrow: 1,
   },
 
-  /* MAIN CARD WRAPPER */
-  cardContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: RADIUS.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...SHADOWS.medium,
-  },
-
-  /* LEFT BRANDING PANEL */
-  leftPanel: {
-    padding: SPACING.lg,
-    paddingBottom: SPACING.xl,
-  },
-  brandingHeaderRow: {
-    flexDirection: 'row',
+  // 2. HERO BANNER
+  heroBanner: {
+    paddingHorizontal: SPACING.xl,
+    paddingTop: 28,
+    paddingBottom: 40,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  decorCircle1: {
+    position: 'absolute',
+    top: -40,
+    right: -40,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  decorCircle2: {
+    position: 'absolute',
+    bottom: -30,
+    left: -30,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(200, 153, 51, 0.08)',
+  },
+  logoBadgeWrap: {
     marginBottom: 14,
   },
-  logoWrap: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+  logoCircle: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 2,
-    borderWidth: 1.5,
-    borderColor: '#F7D58B',
+    padding: 6,
+    borderWidth: 2.5,
+    borderColor: '#C89933',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
   },
   logoImage: {
     width: '100%',
     height: '100%',
   },
-  gatewayBadge: {
+  heroWelcomeTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  heroSubtext: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#E0E7FF',
+    textAlign: 'center',
+    lineHeight: 17,
+    maxWidth: 320,
+    marginBottom: 14,
+  },
+  portalTagPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(247, 213, 139, 0.4)',
+    borderColor: 'rgba(200, 153, 51, 0.4)',
   },
-  gatewayBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#F7D58B',
-    letterSpacing: 0.6,
-  },
-  uniTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    lineHeight: 23,
-    marginBottom: 8,
-  },
-  uniSubtitle: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: '#DCE7F5',
-    marginBottom: 14,
-  },
-  dividerLine: {
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    marginBottom: 14,
-  },
-  bottomCampusBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: RADIUS.md,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  campusIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: 'rgba(247, 213, 139, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  campusTextBox: {
-    flex: 1,
-  },
-  campusBoxTitle: {
+  portalTagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 2,
-  },
-  campusBoxLocation: {
-    fontSize: 10,
-    color: '#F7D58B',
+    color: '#F8FAFC',
+    letterSpacing: 0.4,
   },
 
-  /* RIGHT FORM PANEL */
-  rightFormPanel: {
-    padding: SPACING.lg,
-  },
-  signInBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
+  // 3. FORM CONTAINER
+  formContainer: {
+    marginTop: -20,
+    marginHorizontal: SPACING.lg,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: SPACING.xl,
     borderWidth: 1,
-    borderColor: '#DBEAFE',
-    marginBottom: 10,
+    borderColor: 'rgba(11, 59, 130, 0.08)',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#082552',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.08,
+        shadowRadius: 18,
+      },
+      android: {
+        elevation: 5,
+      },
+    }),
   },
-  signInBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#0B3B82',
-    letterSpacing: 0.8,
-  },
-  formTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#071D3F',
-    marginBottom: 4,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  switchQuestion: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  switchLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0B3B82',
-  },
-
-  /* INPUTS */
-  inputGroup: {
-    marginBottom: 16,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  passwordLabelRow: {
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 6,
   },
-  inputLabel: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  reqStar: {
-    color: '#EF4444',
-  },
-  forgotPasswordText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#0B3B82',
-  },
-  textInput: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#0B3B82',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 13,
-    color: '#071D3F',
-  },
-  passwordInputWrap: {
-    position: 'relative',
-    justifyContent: 'center',
-  },
-  eyeIconBtn: {
-    position: 'absolute',
-    right: 12,
-    padding: 6,
-  },
-
-  /* CAPTCHA */
-  captchaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  captchaMathBox: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  captchaMathText: {
-    fontSize: 14,
+  formTitle: {
+    fontSize: 22,
     fontWeight: '800',
     color: '#071D3F',
-    letterSpacing: 1,
+    letterSpacing: 0.2,
   },
-  captchaInput: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#071D3F',
-    textAlign: 'center',
+  formSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 2,
+    fontWeight: '500',
   },
-  captchaRefreshBtn: {
+  shieldIconBox: {
     width: 42,
     height: 42,
-    borderRadius: RADIUS.md,
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
+    borderRadius: 21,
+    backgroundColor: '#EAF3FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  /* PRIMARY BUTTON */
-  signInButton: {
+  signupPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 16,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  signupPromptText: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  signupLinkText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0B3B82',
+    textDecorationLine: 'underline',
+  },
+
+  // INPUT FIELDS
+  inputFieldBlock: {
+    marginBottom: 18,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 7,
+  },
+  passwordLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 7,
+  },
+  forgotPasswordLink: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0B3B82',
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 14,
+    height: 52,
+    paddingHorizontal: 12,
+  },
+  inputLeadingIcon: {
+    marginRight: 10,
+  },
+  textInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0F172A',
+    fontWeight: '500',
+  },
+  inputTrailingAction: {
+    padding: 4,
+  },
+  eyeToggleBtn: {
+    position: 'absolute',
+    right: 12,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+
+  // CTA BUTTON
+  primaryLoginBtn: {
+    marginTop: 8,
+    borderRadius: 14,
+    overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0B3B82',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.25,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 5,
+      },
+    }),
+  },
+  loginBtnGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0B3B82',
-    paddingVertical: 13,
-    borderRadius: RADIUS.md,
-    marginTop: 6,
-    marginBottom: 14,
-    ...SHADOWS.small,
+    height: 52,
+    paddingHorizontal: 20,
   },
-  signInButtonText: {
-    fontSize: 14,
+  primaryLoginBtnText: {
+    fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
+    letterSpacing: 0.3,
+    marginRight: 10,
   },
-
-  /* BOTTOM ALTERNATE */
-  bottomAlternateWrap: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+  loginBtnArrowCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
-  },
-  bottomAlternateText: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  bottomAlternateLink: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#0B3B82',
+    justifyContent: 'center',
   },
 
-  /* QUICK CREDENTIALS */
-  quickCredentialsBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: RADIUS.md,
-    padding: 10,
+  securityNoticeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 18,
+    marginBottom: 16,
+  },
+  securityNoticeText: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+
+  // CAMPUS HELPLINE FOOTER
+  campusHelplineBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 14,
   },
-  quickCredentialsTitle: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#64748B',
-    marginBottom: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  quickCredentialsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  quickFillPill: {
-    flex: 1,
-    flexDirection: 'row',
+  helplineIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#EAF3FF',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
-    paddingVertical: 6,
-    borderRadius: 6,
+    marginRight: 10,
   },
-  quickFillText: {
-    fontSize: 11,
+  helplineTextCol: {
+    flex: 1,
+  },
+  helplineTitle: {
+    fontSize: 12,
     fontWeight: '700',
-    color: '#0B3B82',
+    color: '#071D3F',
+  },
+  helplineSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
   },
 });

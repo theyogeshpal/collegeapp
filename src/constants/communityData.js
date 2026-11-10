@@ -165,19 +165,30 @@ export const ALUMNI_GROUPS_DATA = {
 export const BATCHMATES_PAGE_DATA = {
   hero: {
     breadcrumb: 'Home / Community / Batchmates',
-    badge: 'FIND YOUR BATCHMATES',
-    title: 'Graduating Batch Directory',
-    lead: 'Select your graduation year to browse alumni classmates, stay in touch, and reconnect across disciplines.',
+    badge: 'VCSG UUHF GRADUATION ARCHIVE',
+    title: 'Reconnect With Your Batchmates',
+    lead: 'Find and reconnect with classmates, department peers, and alumni from your graduating batch across all colleges and campuses of VCSG UUHF.',
+    featuredBadges: ['2012 BATCH', '2016 BATCH', '2020 REUNION', '2024 BATCH'],
+  },
+  section: {
+    pillBadge: 'GRADUATION BATCHES',
+    title: 'Browse Alumni By Graduation Year',
+    subtitle:
+      'Select your graduation year to view verified batch members, professional updates, and connect directly with your college batch.',
+    placeholder: 'Type graduating year to filter (e.g. 2022, 2018)...',
   },
   batches: [
+    { year: '2022', label: 'Batch of 2022', count: '2 Alumni Members', campus: 'Bharsar & Ranichauri' },
+    { year: '2021', label: 'Batch of 2021', count: '14 Alumni Members', campus: 'Bharsar & Ranichauri' },
+    { year: '2020', label: 'Batch of 2020', count: '2 Alumni Members', campus: 'Bharsar & Ranichauri' },
+    { year: '2019', label: 'Batch of 2019', count: '3 Alumni Members', campus: 'Bharsar & Ranichauri' },
+    { year: '2018', label: 'Batch of 2018', count: '1 Alumni Members', campus: 'Bharsar Campus' },
+    { year: '2015', label: 'Batch of 2015', count: '2 Alumni Members', campus: 'Bharsar Campus' },
     { year: '2024', label: 'Batch of 2024', count: '14 Alumni Members', campus: 'Bharsar & Ranichauri' },
     { year: '2023', label: 'Batch of 2023', count: '8 Alumni Members', campus: 'Bharsar & Ranichauri' },
-    { year: '2022', label: 'Batch of 2022', count: '2 Alumni Members', campus: 'Bharsar & Ranichauri' },
-    { year: '2021', label: 'Batch of 2021', count: '16 Alumni Members', campus: 'Bharsar & Ranichauri' },
-    { year: '2020', label: 'Batch of 2020', count: '24 Alumni Members', campus: 'Bharsar & Ranichauri' },
-    { year: '2018', label: 'Batch of 2018', count: '12 Alumni Members', campus: 'Bharsar Campus' },
-    { year: '2015', label: 'Batch of 2015', count: '19 Alumni Members', campus: 'Bharsar Campus' },
-    { year: '2012', label: 'Batch of 2012', count: '7 Alumni Members', campus: 'Ranichauri Campus' },
+    { year: '2016', label: 'Batch of 2016', count: '6 Alumni Members', campus: 'Ranichauri Campus' },
+    { year: '2014', label: 'Batch of 2014', count: '3 Alumni Members', campus: 'Bharsar & Ranichauri' },
+    { year: '2012', label: 'Batch of 2012', count: '2 Alumni Members', campus: 'Ranichauri Campus' },
   ],
 };
 

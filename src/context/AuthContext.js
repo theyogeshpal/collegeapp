@@ -89,11 +89,17 @@ export function AuthProvider({ children }) {
     const rawEmail = (userData?.email || '').trim().toLowerCase();
     const matched = KNOWN_ACCOUNTS[rawEmail];
 
+    const isExplicitAdmin =
+      rawEmail.includes('admin') ||
+      matched?.role === 'Administrator' ||
+      matched?.role === 'Super Administrator';
+
     if (matched) {
-      setUser({
+      const u = {
         name: matched.name,
         email: rawEmail,
         role: matched.role,
+        isAdmin: isExplicitAdmin,
         batch: matched.batch,
         college: matched.college,
         degree: matched.degree,
@@ -102,25 +108,32 @@ export function AuthProvider({ children }) {
         isLifeMember: matched.isLifeMember,
         membershipId: matched.membershipId,
         avatar: matched.avatar,
-      });
+      };
+      setUser(u);
+      return u;
     } else {
       // General dynamic user fallback
       const derivedName = userData?.email
         ? userData.email.split('@')[0].toUpperCase()
         : 'Alumni Member';
-      setUser({
+      const u = {
         name: userData?.name || derivedName,
         email: userData?.email || 'alumniuuhf@gmail.com',
-        role: 'Alumni Member',
-        batch: userData?.batch || '2015',
-        college: userData?.college || 'College of Forestry, Ranichauri',
-        degree: userData?.degree || 'M.Sc. Silviculture & Agroforestry',
+        role: isExplicitAdmin ? 'Administrator' : 'Alumni Member',
+        isAdmin: isExplicitAdmin,
+        batch: userData?.batch || (isExplicitAdmin ? 'Staff' : '2015'),
+        college: userData?.college || 'VCSG UUHF Bharsar Campus',
+        degree: userData?.degree || (isExplicitAdmin ? 'Administration Directorate' : 'M.Sc. Silviculture & Agroforestry'),
         phone: userData?.phone || '+91 9876543210',
-        idNumber: userData?.idNumber || 'UUHF-2015-092',
+        idNumber: userData?.idNumber || (isExplicitAdmin ? 'ADMIN-001' : 'UUHF-2015-092'),
         isLifeMember: true,
-        membershipId: 'VCSG-LIFE-0482',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-      });
+        membershipId: isExplicitAdmin ? 'VCSG-ADMIN-001' : 'VCSG-LIFE-0482',
+        avatar: isExplicitAdmin
+          ? 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150'
+          : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+      };
+      setUser(u);
+      return u;
     }
   };
 

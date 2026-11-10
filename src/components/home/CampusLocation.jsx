@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
@@ -25,6 +26,7 @@ const CAMPUS_INFO = {
 };
 
 export default function CampusLocation() {
+  const router = useRouter();
   const [isMapLoading, setIsMapLoading] = useState(true);
   const [isInteractive, setIsInteractive] = useState(false);
 
@@ -140,15 +142,26 @@ export default function CampusLocation() {
               <Text style={styles.cardAddressPrimary}>{CAMPUS_INFO.addressLine1}</Text>
               <Text style={styles.cardAddressSecondary}>{CAMPUS_INFO.addressLine2}</Text>
 
-              {/* Open in Google Maps Link */}
-              <TouchableOpacity
-                style={styles.googleMapsLink}
-                onPress={handleOpenMap}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.googleMapsText}>Open in Google Maps</Text>
-                <Ionicons name="open-outline" size={12} color="#1558B0" />
-              </TouchableOpacity>
+              {/* Map & Contact Links Row */}
+              <View style={styles.linksRow}>
+                <TouchableOpacity
+                  style={styles.googleMapsLink}
+                  onPress={handleOpenMap}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.googleMapsText}>Open in Google Maps</Text>
+                  <Ionicons name="open-outline" size={12} color="#1558B0" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.contactUsLinkBtn}
+                  onPress={() => router.push('/contact-us')}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="call-outline" size={12} color="#0B3B82" style={{ marginRight: 4 }} />
+                  <Text style={styles.contactUsLinkText}>Contact Us</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </View>
@@ -281,7 +294,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    alignSelf: 'flex-start',
+  },
+  linksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  contactUsLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  contactUsLinkText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0B3B82',
   },
   googleMapsText: {
     fontSize: 12,

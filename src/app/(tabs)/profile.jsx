@@ -9,6 +9,7 @@ import {
   Alert,
   Dimensions,
   Modal,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -28,9 +29,9 @@ const SIDEBAR_ITEMS = [
   { id: 'my-event', label: 'My Event', icon: 'calendar-outline', route: '/(tabs)/events' },
   { id: 'opportunities', label: 'Share Opportunities', icon: 'briefcase-outline' },
   { id: 'stories', label: 'Stories', icon: 'book-outline', route: '/(tabs)/hub' },
-  { id: 'alumni', label: 'Alumni Directory', icon: 'people-outline', route: '/(tabs)/alumni' },
+  { id: 'alumni', label: 'Alumni Directory', icon: 'people-outline', route: '/alumni-directory' },
   { id: 'batchmates', label: 'My BatchMates', icon: 'school-outline', route: '/community' },
-  { id: 'nearby', label: 'Alumni Near By', icon: 'location-outline', route: '/(tabs)/alumni' },
+  { id: 'nearby', label: 'Alumni Near By', icon: 'location-outline', route: '/alumni-nearby' },
   { id: 'mentor', label: 'Be a Mentor', icon: 'hand-left-outline' },
   { id: 'transcript', label: 'Transcript', icon: 'document-text-outline' },
   { id: 'guesthouse', label: 'Book the Guest House', icon: 'business-outline' },
@@ -40,6 +41,10 @@ const SIDEBAR_ITEMS = [
   { id: 'membership', label: 'Membership', icon: 'card-outline', route: '/community' },
   { id: 'messages', label: 'Messages', icon: 'chatbubbles-outline', badge: '0' },
   { id: 'transactions', label: 'Transaction List', icon: 'receipt-outline' },
+  { id: 'contact-us', label: 'Contact Us', icon: 'call-outline', route: '/contact-us' },
+  { id: 'gallery', label: 'Gallery', icon: 'images-outline', route: '/gallery' },
+  { id: 'csr', label: 'CSR Funding', icon: 'leaf-outline', route: '/csr' },
+  { id: 'invite-alumni', label: 'Invite Alumni', icon: 'paper-plane-outline', route: '/invite-alumni' },
   { id: 'profile', label: 'Profile', icon: 'person-outline' },
   { id: 'settings', label: 'Settings', icon: 'settings-outline' },
 ];
@@ -70,6 +75,7 @@ const CONTRIBUTOR_OPTIONS = [
     color: '#D97706',
     bg: '#FFFBEB',
     isExternal: true,
+    link: 'https://placement.nccfdemo.com/',
   },
   {
     id: 'lecture',
@@ -167,20 +173,43 @@ export default function ProfileScreen() {
 
   // Protected Auth Guard for any Contributor or Assistance Action
   const handleProtectedAction = (item, subOption = null) => {
+    // If it's recruit from campus, redirect directly to official placement portal link
+    if (item.id === 'recruit') {
+      Linking.openURL('https://placement.nccfdemo.com/').catch(() => {
+        Alert.alert('Error', 'Unable to open placement portal link.');
+      });
+      return;
+    }
+
     const actionName = subOption ? `${item.title} ➔ ${subOption.title}` : item.title;
 
     if (!isLoggedIn) {
       Alert.alert(
         'Login Required',
-        `You must be signed in to your verified alumni account to access "${actionName}".\n\nPlease log in to proceed.`,
+        `You must be signed in to your account to access "${actionName}".\n\nPlease log in to proceed.`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
-            text: 'Sign In to Portal',
+            text: 'Sign In',
             onPress: () => router.push('/login'),
           },
         ]
       );
+      return;
+    }
+
+    // Direct routing for Share Opportunities
+    if (item.id === 'opportunities') {
+      let targetCat = 'Placement';
+      if (subOption?.id === 'internship') targetCat = 'Internship';
+      else if (subOption?.id === 'industrial') targetCat = 'Industrial-Visit';
+      else if (subOption?.id === 'other') targetCat = 'Any other relevant opportunities';
+      else if (subOption?.id === 'placement') targetCat = 'Placement';
+
+      router.push({
+        pathname: '/share-opportunities',
+        params: { category: targetCat },
+      });
       return;
     }
 
@@ -195,7 +224,7 @@ export default function ProfileScreen() {
   const handleLogout = () => {
     Alert.alert(
       'Sign Out',
-      'Are you sure you want to sign out from the VCSG Alumni Portal?',
+      'Are you sure you want to sign out from the VCSG UUHF Portal?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -209,8 +238,8 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* 1. TOP APP BAR - Toggle button only visible when user is logged in */}
-      <AppHeaderBar onMenuPress={isLoggedIn ? () => setMenuVisible(true) : undefined} />
+      {/* 1. TOP APP BAR - Clean university header */}
+      <AppHeaderBar />
 
       <ScrollView
         style={styles.scrollView}
@@ -237,13 +266,13 @@ export default function ProfileScreen() {
                   <View style={styles.guestBadgePill}>
                     <Text style={styles.guestBadgePillText}>GUEST ACCESS</Text>
                   </View>
-                  <Text style={styles.guestTitle}>Guest Alumni Visitor</Text>
-                  <Text style={styles.guestSub}>VCSG UUHF Alumni Portal</Text>
+                  <Text style={styles.guestTitle}>Welcome Visitor</Text>
+                  <Text style={styles.guestSub}>VCSG UUHF Portal</Text>
                 </View>
               </View>
 
               <Text style={styles.guestNoticeText}>
-                Sign in with your verified university credentials to access contributor portals, alumni assistance services, transcripts, and guest house reservations.
+                Sign in with your credentials to access campus services, notices, directory, transcripts, and portal features.
               </Text>
 
               <View style={styles.guestActionsRow}>
@@ -253,7 +282,7 @@ export default function ProfileScreen() {
                   onPress={() => router.push('/login')}
                 >
                   <Ionicons name="log-in-outline" size={16} color="#071D3F" style={{ marginRight: 6 }} />
-                  <Text style={styles.signInBtnText}>Sign In to Portal</Text>
+                  <Text style={styles.signInBtnText}>Log In</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -262,6 +291,45 @@ export default function ProfileScreen() {
                   onPress={() => router.push('/register')}
                 >
                   <Text style={styles.registerBtnText}>Register Account</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Public Portal Quick Links for Guests */}
+              <View style={styles.guestQuickLinksRow}>
+                <TouchableOpacity
+                  style={styles.guestQuickLinkPill}
+                  activeOpacity={0.75}
+                  onPress={() => router.push('/contact-us')}
+                >
+                  <Ionicons name="call-outline" size={12} color="#F7D58B" style={{ marginRight: 4 }} />
+                  <Text style={styles.guestQuickLinkText}>Contact Us</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.guestQuickLinkPill}
+                  activeOpacity={0.75}
+                  onPress={() => router.push('/gallery')}
+                >
+                  <Ionicons name="images-outline" size={12} color="#F7D58B" style={{ marginRight: 4 }} />
+                  <Text style={styles.guestQuickLinkText}>Gallery</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.guestQuickLinkPill}
+                  activeOpacity={0.75}
+                  onPress={() => router.push('/csr')}
+                >
+                  <Ionicons name="leaf-outline" size={12} color="#F7D58B" style={{ marginRight: 4 }} />
+                  <Text style={styles.guestQuickLinkText}>CSR</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.guestQuickLinkPill}
+                  activeOpacity={0.75}
+                  onPress={() => router.push('/invite-alumni')}
+                >
+                  <Ionicons name="paper-plane-outline" size={12} color="#F7D58B" style={{ marginRight: 4 }} />
+                  <Text style={styles.guestQuickLinkText}>Invite Alumni</Text>
                 </TouchableOpacity>
               </View>
             </LinearGradient>
@@ -303,21 +371,31 @@ export default function ProfileScreen() {
                 </View>
               </View>
 
-              {/* Directory 18 Modules Bar */}
-              <TouchableOpacity
-                style={styles.openDirectoryBar}
-                onPress={() => setMenuVisible(true)}
-                activeOpacity={0.85}
-              >
-                <View style={styles.openDirectoryLeft}>
-                  <Ionicons name="apps" size={16} color="#071D3F" style={{ marginRight: 8 }} />
-                  <Text style={styles.openDirectoryText}>Portal Directory (18 Modules)</Text>
-                </View>
-                <View style={styles.openDirectoryBadge}>
-                  <Text style={styles.openDirectoryBadgeText}>OPEN</Text>
-                  <Ionicons name="chevron-forward" size={12} color="#071D3F" />
-                </View>
-              </TouchableOpacity>
+              {/* Single Dedicated Administrator Console Button */}
+              {user?.isAdmin && (
+                <TouchableOpacity
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#16A34A',
+                    borderRadius: 14,
+                    paddingHorizontal: 14,
+                    paddingVertical: 12,
+                    marginTop: 12,
+                  }}
+                  onPress={() => router.push('/admin')}
+                  activeOpacity={0.85}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Ionicons name="shield-checkmark" size={19} color="#FFFFFF" style={{ marginRight: 8 }} />
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#FFFFFF' }}>
+                      Open Admin Console
+                    </Text>
+                  </View>
+                  <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                </TouchableOpacity>
+              )}
 
               <View style={styles.loggedInFooterRow}>
                 <Text style={styles.membershipIdText}>Pass: {user.membershipId}</Text>
@@ -634,7 +712,7 @@ export default function ProfileScreen() {
 
             {/* Menu Links */}
             <ScrollView style={styles.drawerLinksScroll} showsVerticalScrollIndicator={false}>
-              <Text style={styles.drawerSectionLabel}>ALUMNI PORTAL DIRECTORY</Text>
+              <Text style={styles.drawerSectionLabel}>PORTAL DIRECTORY</Text>
 
               {SIDEBAR_ITEMS.map((item) => (
                 <TouchableOpacity
@@ -645,6 +723,39 @@ export default function ProfileScreen() {
                     setMenuVisible(false);
                     if (item.id === 'my-event') {
                       setTimeout(() => setEventModalVisible(true), 250);
+                      return;
+                    }
+                    if (item.id === 'batchmates') {
+                      if (!isLoggedIn) {
+                        Alert.alert(
+                          'Login Required',
+                          'Please sign in to your account to view your batchmates.',
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            { text: 'Log In', onPress: () => router.push('/login') },
+                          ]
+                        );
+                        return;
+                      }
+                      router.push({
+                        pathname: '/all-batchmates',
+                        params: { batchYear: user?.batch || '2022' },
+                      });
+                      return;
+                    }
+                    if (item.id === 'opportunities') {
+                      if (!isLoggedIn) {
+                        Alert.alert(
+                          'Login Required',
+                          'Please sign in to your account to view opportunities.',
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            { text: 'Log In', onPress: () => router.push('/login') },
+                          ]
+                        );
+                        return;
+                      }
+                      router.push('/share-opportunities');
                       return;
                     }
                     if (item.route) {
@@ -799,6 +910,30 @@ const styles = StyleSheet.create({
   },
   registerBtnText: {
     fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  guestQuickLinksRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  guestQuickLinkPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+  },
+  guestQuickLinkText: {
+    fontSize: 11,
     fontWeight: '700',
     color: '#FFFFFF',
   },

@@ -7,27 +7,26 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { CAMPUS_STORIES_DATA } from '../../constants/mockData';
 
 export default function MemoriesStories() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState('photos'); // 'photos' | 'videos'
 
   const handlePlayVideo = () => {
-    Alert.alert(
-      'Campus Video Tour',
-      'Opening "Life at VCSG UUHF: Ranichauri & Bharsar Campuses - Academic Splendor & Heritage".'
-    );
+    router.push('/gallery');
   };
 
   const handleExplorePhotos = () => {
-    Alert.alert('Photo Archives', 'Opening full university photo gallery with 200+ historical campus moments.');
+    router.push('/gallery');
   };
 
   const handleExploreVideos = () => {
-    Alert.alert('Video Stories', 'Opening video archive with convocation documentaries and campus drone tours.');
+    router.push('/gallery');
   };
 
   return (

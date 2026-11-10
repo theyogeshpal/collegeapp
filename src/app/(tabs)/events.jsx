@@ -87,19 +87,8 @@ export default function EventsScreen() {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* 1. TOP APP BAR WITH MY EVENT COMMAND CENTER TRIGGER */}
-      <AppHeaderBar
-        rightElement={
-          <TouchableOpacity
-            style={styles.myEventHeaderBtn}
-            onPress={() => setMyEventModalVisible(true)}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="calendar" size={14} color="#FFFFFF" style={{ marginRight: 5 }} />
-            <Text style={styles.myEventHeaderBtnText}>My Event</Text>
-          </TouchableOpacity>
-        }
-      />
+      {/* 1. TOP APP BAR */}
+      <AppHeaderBar />
 
       {/* 2. SEARCH BAR */}
       <View style={styles.searchContainer}>

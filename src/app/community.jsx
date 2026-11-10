@@ -9,6 +9,7 @@ import {
   Dimensions,
   Linking,
   Alert,
+  TextInput,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import { UNIVERSITY_INFO } from '../constants/mockData';
+import { useAuth } from '../context/AuthContext';
 import {
   COMMUNITY_CATEGORIES,
   COMMUNITY_SUB_PAGES,
@@ -37,6 +39,8 @@ export default function CommunityScreen() {
   // Default: 'get-membership'
   const initialPage = params?.page || 'get-membership';
   const [activePageId, setActivePageId] = useState(initialPage);
+  const { isLoggedIn, user } = useAuth();
+  const [batchSearchQuery, setBatchSearchQuery] = useState('');
 
   // Council body filter for management pages (defaults to 'life-member' to match web screenshot)
   const [selectedCouncilBody, setSelectedCouncilBody] = useState('life-member');
@@ -66,8 +70,26 @@ export default function CommunityScreen() {
   };
 
   const handleSelectBatch = (batchYear) => {
-    // Temporary redirect to login as requested
-    router.push('/login');
+    if (!isLoggedIn) {
+      Alert.alert(
+        'Login Required',
+        'Please sign in to your account to view batch members and graduation directory.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Log In',
+            onPress: () => router.push('/login'),
+          },
+        ]
+      );
+      return;
+    }
+
+    // Logged in: open the all-batchmates screen for this batch
+    router.push({
+      pathname: '/all-batchmates',
+      params: { batchYear: batchYear || user?.batch || '2022' },
+    });
   };
 
   return (
@@ -487,7 +509,7 @@ export default function CommunityScreen() {
         )}
 
         {/* ================================================================
-            SUB-PAGE 3: BATCHMATES
+            SUB-PAGE 3: BATCHMATES (1:1 Web Portal Screenshot Match)
             ================================================================ */}
         {activePageId === 'batchmates' && (
           <>
@@ -506,7 +528,7 @@ export default function CommunityScreen() {
                 </View>
 
                 <View style={styles.heroBadgePill}>
-                  <Ionicons name="people" size={11} color="#F7D58B" style={{ marginRight: 4 }} />
+                  <Ionicons name="school" size={11} color="#F7D58B" style={{ marginRight: 4 }} />
                   <Text style={styles.heroBadgePillText}>
                     {BATCHMATES_PAGE_DATA.hero.badge}
                   </Text>
@@ -520,52 +542,103 @@ export default function CommunityScreen() {
               <Text style={styles.heroLead}>
                 {BATCHMATES_PAGE_DATA.hero.lead}
               </Text>
+
+              {/* 4 Featured Badges from Web Screenshot */}
+              <View style={styles.featuredBadgesRow}>
+                {BATCHMATES_PAGE_DATA.hero.featuredBadges?.map((badgeText, idx) => (
+                  <View key={idx} style={styles.featuredBadgePill}>
+                    <Text style={styles.featuredBadgeText}>{badgeText}</Text>
+                  </View>
+                ))}
+              </View>
             </LinearGradient>
 
             <View style={styles.sectionContainer}>
+              {/* SECTION HEADER BLOCK */}
+              <View style={styles.centerHeaderBlock}>
+                <View style={styles.tiersPill}>
+                  <Text style={styles.tiersPillText}>
+                    {BATCHMATES_PAGE_DATA.section.pillBadge}
+                  </Text>
+                </View>
+
+                <Text style={styles.tiersHeading}>
+                  {BATCHMATES_PAGE_DATA.section.title}
+                </Text>
+
+                <Text style={styles.tiersSubtitle}>
+                  {BATCHMATES_PAGE_DATA.section.subtitle}
+                </Text>
+              </View>
+
+              {/* BATCH FILTER / SEARCH BAR */}
+              <View style={styles.batchSearchBox}>
+                <Ionicons name="search" size={16} color="#64748B" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.batchSearchInput}
+                  placeholder={BATCHMATES_PAGE_DATA.section.placeholder}
+                  placeholderTextColor="#94A3B8"
+                  value={batchSearchQuery}
+                  onChangeText={setBatchSearchQuery}
+                  keyboardType="default"
+                />
+                {batchSearchQuery ? (
+                  <TouchableOpacity onPress={() => setBatchSearchQuery('')}>
+                    <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+
+              {/* BATCHES GRID */}
               <View style={styles.batchesListContainer}>
-                {BATCHMATES_PAGE_DATA.batches.map((batch) => (
-                  <View key={batch.year} style={styles.exactBatchCard}>
-                    {/* Top Golden Dashed Ring with Blue Emblem */}
-                    <View style={styles.emblemDashedOuterRing}>
-                      <View style={styles.emblemBlueCircle}>
-                        <Ionicons name="school" size={26} color="#FFFFFF" />
+                {BATCHMATES_PAGE_DATA.batches
+                  .filter((b) => {
+                    if (!batchSearchQuery.trim()) return true;
+                    const q = batchSearchQuery.toLowerCase().trim();
+                    return b.year.includes(q) || b.label.toLowerCase().includes(q);
+                  })
+                  .map((batch) => (
+                    <View key={batch.year} style={styles.exactBatchCard}>
+                      {/* Top Golden Dashed Ring with Blue Emblem */}
+                      <View style={styles.emblemDashedOuterRing}>
+                        <View style={styles.emblemBlueCircle}>
+                          <Ionicons name="school" size={26} color="#FFFFFF" />
+                        </View>
                       </View>
+
+                      {/* Uppercase BATCH OF Label */}
+                      <Text style={styles.exactBatchSubLabel}>BATCH OF</Text>
+
+                      {/* Big Bold Year (e.g. 2022) */}
+                      <Text style={styles.exactBatchYearText}>{batch.year}</Text>
+
+                      {/* Light Blue Pill Badge with People Icon */}
+                      <View style={styles.exactBatchPill}>
+                        <Ionicons
+                          name="people"
+                          size={13}
+                          color="#1D4ED8"
+                          style={{ marginRight: 5 }}
+                        />
+                        <Text style={styles.exactBatchPillText}>{batch.count}</Text>
+                      </View>
+
+                      {/* Outlined "View Batch ➔" Button */}
+                      <TouchableOpacity
+                        style={styles.exactViewBatchBtn}
+                        activeOpacity={0.8}
+                        onPress={() => handleSelectBatch(batch.year)}
+                      >
+                        <Text style={styles.exactViewBatchBtnText}>View Batch</Text>
+                        <Ionicons
+                          name="arrow-forward"
+                          size={14}
+                          color="#0B3B82"
+                          style={{ marginLeft: 6 }}
+                        />
+                      </TouchableOpacity>
                     </View>
-
-                    {/* Uppercase BATCH OF Label */}
-                    <Text style={styles.exactBatchSubLabel}>BATCH OF</Text>
-
-                    {/* Big Bold Year (e.g. 2022) */}
-                    <Text style={styles.exactBatchYearText}>{batch.year}</Text>
-
-                    {/* Light Blue Pill Badge with People Icon */}
-                    <View style={styles.exactBatchPill}>
-                      <Ionicons
-                        name="people"
-                        size={13}
-                        color="#1D4ED8"
-                        style={{ marginRight: 5 }}
-                      />
-                      <Text style={styles.exactBatchPillText}>{batch.count}</Text>
-                    </View>
-
-                    {/* Outlined "View Batch ➔" Button */}
-                    <TouchableOpacity
-                      style={styles.exactViewBatchBtn}
-                      activeOpacity={0.8}
-                      onPress={() => handleSelectBatch(batch.year)}
-                    >
-                      <Text style={styles.exactViewBatchBtnText}>View Batch</Text>
-                      <Ionicons
-                        name="arrow-forward"
-                        size={14}
-                        color="#0B3B82"
-                        style={{ marginLeft: 6 }}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                ))}
+                  ))}
               </View>
             </View>
           </>
@@ -1455,6 +1528,46 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '800',
     color: '#0B3B82',
+  },
+
+  /* BATCHMATES FEATURED BADGES & SEARCH */
+  featuredBadgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  featuredBadgePill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+  },
+  featuredBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#F7D58B',
+    letterSpacing: 0.5,
+  },
+  batchSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 16,
+    ...SHADOWS.small,
+  },
+  batchSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: '#071D3F',
+    padding: 0,
   },
 
   /* COUNCIL HORIZONTAL SCROLLER */
