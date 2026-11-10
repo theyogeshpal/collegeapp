@@ -37,6 +37,7 @@ export default function PendingEventsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
+  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
 
   const filteredList = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -178,82 +179,193 @@ export default function PendingEventsScreen() {
             </View>
           )}
 
-          {/* Scroll Hint Badge */}
-          <View style={styles.scrollHintBadge}>
-            <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
-            <Text style={styles.scrollHintText}>Swipe horizontally to view all table columns</Text>
+          {/* View Mode Toggle: Card View vs Table View */}
+          <View style={styles.viewModeToggleRow}>
+            <TouchableOpacity
+              style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
+              onPress={() => setViewMode('cards')}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="albums-outline"
+                size={14}
+                color={viewMode === 'cards' ? '#0B3B82' : '#64748B'}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                style={[
+                  styles.viewToggleText,
+                  viewMode === 'cards' && styles.viewToggleTextActive,
+                ]}
+              >
+                Card View
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.viewToggleBtn, viewMode === 'table' && styles.viewToggleBtnActive]}
+              onPress={() => setViewMode('table')}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="grid-outline"
+                size={14}
+                color={viewMode === 'table' ? '#0B3B82' : '#64748B'}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                style={[
+                  styles.viewToggleText,
+                  viewMode === 'table' && styles.viewToggleTextActive,
+                ]}
+              >
+                Table View
+              </Text>
+            </TouchableOpacity>
           </View>
 
-          {/* Horizontal Scrollable Table Container */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={true}
-            persistentScrollbar={true}
-            contentContainerStyle={styles.horizontalTableScroll}
-          >
-            <View style={styles.tableInnerWrapper}>
-              {/* Table Header Row (Exact columns from Screenshot 2) */}
-              <View style={styles.tableHeaderRow}>
-                <Text style={[styles.tableHeaderCell, { width: 180 }]}>Event Title</Text>
-                <Text style={[styles.tableHeaderCell, { width: 130 }]}>Category</Text>
-                <Text style={[styles.tableHeaderCell, { width: 80 }]}>Type</Text>
-                <Text style={[styles.tableHeaderCell, { width: 150 }]}>Date & Time</Text>
-                <Text style={[styles.tableHeaderCell, { width: 140 }]}>Location</Text>
-                <Text style={[styles.tableHeaderCell, { width: 90, textAlign: 'center' }]}>Action</Text>
-              </View>
-
-              {/* Table Content */}
+          {/* DUAL VIEW: CARD VIEW OR HORIZONTAL TABLE */}
+          {viewMode === 'cards' ? (
+            <View style={styles.cardsListContainer}>
               {filteredList.length === 0 ? (
-                <View style={styles.emptyTableState}>
-                  <Text style={styles.emptyTableText}>No data available in table</Text>
+                <View style={styles.emptyCardState}>
+                  <Ionicons name="calendar-outline" size={42} color="#CBD5E1" style={{ marginBottom: 8 }} />
+                  <Text style={styles.emptyCardTitle}>No Pending Events</Text>
+                  <Text style={styles.emptyCardSubtitle}>No event proposals currently require administrative approval.</Text>
                 </View>
               ) : (
-                filteredList.slice(0, entriesPerPage).map((item, idx) => (
-                  <View
-                    key={item.id}
-                    style={[
-                      styles.tableDataRow,
-                      idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
-                    ]}
-                  >
-                    <View style={{ width: 180, paddingRight: 10 }}>
-                      <Text style={styles.eventTitleText}>{item.title}</Text>
-                    </View>
-                    <View style={{ width: 130 }}>
-                      <View style={styles.categoryPill}>
-                        <Text style={styles.categoryPillText}>{item.category}</Text>
+                filteredList.slice(0, entriesPerPage).map((item) => (
+                  <View key={item.id} style={styles.eventItemCard}>
+                    <View style={styles.cardHeaderRow}>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text style={styles.cardEventTitle}>{item.title}</Text>
+                        <View style={styles.cardCategoryRow}>
+                          <View style={styles.categoryPill}>
+                            <Text style={styles.categoryPillText}>{item.category}</Text>
+                          </View>
+                          <View style={styles.cardTypeBadge}>
+                            <Text style={styles.typeBadgeText}>{item.type}</Text>
+                          </View>
+                        </View>
                       </View>
                     </View>
-                    <View style={{ width: 80 }}>
-                      <Text style={styles.typeBadgeText}>{item.type}</Text>
+
+                    <View style={styles.cardDivider} />
+
+                    <View style={styles.cardMetaGrid}>
+                      <View style={styles.cardMetaItem}>
+                        <Ionicons name="calendar-outline" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
+                        <Text style={styles.cardMetaText}>{item.dateTime}</Text>
+                      </View>
+                      <View style={styles.cardMetaItem}>
+                        <Ionicons name="location-outline" size={14} color="#C89933" style={{ marginRight: 6 }} />
+                        <Text style={styles.cardMetaText}>{item.location}</Text>
+                      </View>
                     </View>
-                    <View style={{ width: 150, paddingRight: 6 }}>
-                      <Text style={styles.metaText}>{item.dateTime}</Text>
-                    </View>
-                    <View style={{ width: 140, paddingRight: 6 }}>
-                      <Text style={styles.metaText}>{item.location}</Text>
-                    </View>
-                    <View style={[styles.actionCol, { width: 90, justifyContent: 'center' }]}>
+
+                    <View style={styles.cardActionRow}>
                       <TouchableOpacity
-                        style={[styles.actionIconBtn, { backgroundColor: '#EFF6FF' }]}
+                        style={styles.cardApproveBtn}
                         onPress={() => handleApprove(item)}
-                        activeOpacity={0.7}
+                        activeOpacity={0.8}
                       >
-                        <Ionicons name="checkmark" size={15} color="#0B3B82" />
+                        <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                        <Text style={styles.cardApproveBtnText}>Approve & Publish</Text>
                       </TouchableOpacity>
+
                       <TouchableOpacity
-                        style={[styles.actionIconBtn, { backgroundColor: '#FEF2F2', marginLeft: 6 }]}
+                        style={styles.cardRejectBtn}
                         onPress={() => handleReject(item)}
-                        activeOpacity={0.7}
+                        activeOpacity={0.8}
                       >
-                        <Ionicons name="close" size={15} color="#EF4444" />
+                        <Ionicons name="close-circle-outline" size={16} color="#EF4444" style={{ marginRight: 4 }} />
+                        <Text style={styles.cardRejectBtnText}>Reject</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
                 ))
               )}
             </View>
-          </ScrollView>
+          ) : (
+            <>
+              {/* Scroll Hint Badge */}
+              <View style={styles.scrollHintBadge}>
+                <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
+                <Text style={styles.scrollHintText}>Swipe horizontally to view all table columns</Text>
+              </View>
+
+              {/* Horizontal Scrollable Table Container */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={true}
+                persistentScrollbar={true}
+                contentContainerStyle={styles.horizontalTableScroll}
+              >
+                <View style={styles.tableInnerWrapper}>
+                  {/* Table Header Row (Exact columns from Screenshot 2) */}
+                  <View style={styles.tableHeaderRow}>
+                    <Text style={[styles.tableHeaderCell, { width: 180 }]}>Event Title</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 130 }]}>Category</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 80 }]}>Type</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 150 }]}>Date & Time</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 140 }]}>Location</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 90, textAlign: 'center' }]}>Action</Text>
+                  </View>
+
+                  {/* Table Content */}
+                  {filteredList.length === 0 ? (
+                    <View style={styles.emptyTableState}>
+                      <Text style={styles.emptyTableText}>No data available in table</Text>
+                    </View>
+                  ) : (
+                    filteredList.slice(0, entriesPerPage).map((item, idx) => (
+                      <View
+                        key={item.id}
+                        style={[
+                          styles.tableDataRow,
+                          idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
+                        ]}
+                      >
+                        <View style={{ width: 180, paddingRight: 10 }}>
+                          <Text style={styles.eventTitleText}>{item.title}</Text>
+                        </View>
+                        <View style={{ width: 130 }}>
+                          <View style={styles.categoryPill}>
+                            <Text style={styles.categoryPillText}>{item.category}</Text>
+                          </View>
+                        </View>
+                        <View style={{ width: 80 }}>
+                          <Text style={styles.typeBadgeText}>{item.type}</Text>
+                        </View>
+                        <View style={{ width: 150, paddingRight: 6 }}>
+                          <Text style={styles.metaText}>{item.dateTime}</Text>
+                        </View>
+                        <View style={{ width: 140, paddingRight: 6 }}>
+                          <Text style={styles.metaText}>{item.location}</Text>
+                        </View>
+                        <View style={[styles.actionCol, { width: 90, justifyContent: 'center' }]}>
+                          <TouchableOpacity
+                            style={[styles.actionIconBtn, { backgroundColor: '#EFF6FF' }]}
+                            onPress={() => handleApprove(item)}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons name="checkmark" size={15} color="#0B3B82" />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.actionIconBtn, { backgroundColor: '#FEF2F2', marginLeft: 6 }]}
+                            onPress={() => handleReject(item)}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons name="close" size={15} color="#EF4444" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </View>
+              </ScrollView>
+            </>
+          )}
 
           {/* Table Footer matching Screenshot 2 */}
           <View style={styles.tableFooterRow}>
@@ -425,6 +537,148 @@ const styles = StyleSheet.create({
   entriesDropdownTextActive: {
     color: '#0B3B82',
     fontWeight: '700',
+  },
+  viewModeToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 12,
+  },
+  viewToggleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  viewToggleBtnActive: {
+    backgroundColor: '#FFFFFF',
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 },
+      android: { elevation: 2 },
+    }),
+  },
+  viewToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  viewToggleTextActive: {
+    color: '#0B3B82',
+    fontWeight: '700',
+  },
+  cardsListContainer: {
+    gap: 12,
+    marginBottom: 14,
+  },
+  eventItemCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4 },
+      android: { elevation: 1 },
+    }),
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cardEventTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 6,
+  },
+  cardCategoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cardTypeBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  cardDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginVertical: 10,
+  },
+  cardMetaGrid: {
+    gap: 6,
+    marginBottom: 12,
+  },
+  cardMetaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cardMetaText: {
+    fontSize: 12,
+    color: '#475569',
+  },
+  cardActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 2,
+  },
+  cardApproveBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0B3B82',
+    paddingVertical: 9,
+    borderRadius: 8,
+  },
+  cardApproveBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  cardRejectBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  cardRejectBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  emptyCardState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  emptyCardTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  emptyCardSubtitle: {
+    fontSize: 12,
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginTop: 4,
+    paddingHorizontal: 20,
   },
   scrollHintBadge: {
     flexDirection: 'row',
