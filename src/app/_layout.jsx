@@ -164,6 +164,20 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="admin/event-category"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="admin/event-pending"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
               name="alumni-directory"
               options={{
                 headerShown: false,

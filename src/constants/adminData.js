@@ -4,7 +4,19 @@ export const ADMIN_SIDEBAR_NAV = {
   portalLinks: [
     { id: 'dashboard', title: 'Dashboard', icon: 'speedometer-outline', route: '/admin/dashboard' },
     { id: 'home', title: 'Home', icon: 'home-outline', route: '/admin' },
-    { id: 'my-event', title: 'My Event', icon: 'calendar-outline', route: '/(tabs)/events' },
+    {
+      id: 'my-event',
+      title: 'My Event',
+      icon: 'calendar-outline',
+      subItems: [
+        { id: 'event-category', title: 'Event Category', route: '/admin/event-category' },
+        { id: 'pending-event', title: 'Pending Event', route: '/admin/event-pending' },
+        { id: 'create-event', title: 'Create Event', route: '/create-event' },
+        { id: 'my-events-list', title: 'My Event', route: '/my-events' },
+        { id: 'all-event', title: 'All Event', route: '/all-events' },
+        { id: 'my-ticket', title: 'My Ticket', route: '/my-tickets' },
+      ],
+    },
     { id: 'opportunities', title: 'Share Opportunities', icon: 'briefcase-outline', route: '/share-opportunities' },
     { id: 'stories', title: 'Stories', icon: 'book-outline', route: '/(tabs)/hub' },
     { id: 'alumni', title: 'Alumni', icon: 'people-outline', route: '/alumni-directory' },
@@ -246,3 +258,11 @@ export const ADMIN_DASHBOARD_METRICS = {
     transcripts: 8,
   },
 };
+
+// Event Categories (1:1 with Screenshot alumni.vcsguuhf.ac.in/admin/event/category)
+export const DEFAULT_EVENT_CATEGORIES = [
+  { id: '1', name: 'Games', eventCount: 1 },
+  { id: '2', name: 'Webinors', eventCount: 2 },
+  { id: '3', name: 'Reunions', eventCount: 3 },
+  { id: '4', name: 'All', eventCount: 6 },
+];

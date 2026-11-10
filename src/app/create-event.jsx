@@ -22,6 +22,9 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const CATEGORIES = [
   'All',
+  'Games',
+  'Webinors',
+  'Reunions',
   'Alumni Meet',
   'Webinar & Academic Keynote',
   'Cultural & Sports Gathering',

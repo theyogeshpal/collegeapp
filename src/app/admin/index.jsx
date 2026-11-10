@@ -39,7 +39,7 @@ export default function AdminHomeScreen() {
 
   // Navigation Drawer State
   const [drawerVisible, setDrawerVisible] = useState(false);
-  const [expandedAccordion, setExpandedAccordion] = useState(null);
+  const [expandedAccordion, setExpandedAccordion] = useState('my-event');
 
   // Active Tab: 'feed' | 'widgets'
   const [activeTab, setActiveTab] = useState('feed');
@@ -611,32 +611,104 @@ export default function AdminHomeScreen() {
             <ScrollView style={styles.drawerScroll} showsVerticalScrollIndicator={false}>
               {/* SECTION A: DIRECT PORTAL LINKS */}
               <Text style={styles.drawerSectionLabel}>COMMUNITY & SERVICES</Text>
-              {ADMIN_SIDEBAR_NAV.portalLinks.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.drawerItemRow,
-                    item.id === 'home' && styles.drawerItemRowActive,
-                  ]}
-                  onPress={() => handleNavClick(item.route, item.title)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={item.icon}
-                    size={18}
-                    color={item.id === 'home' ? '#22C55E' : '#94A3B8'}
-                    style={{ marginRight: 12 }}
-                  />
-                  <Text
+              {ADMIN_SIDEBAR_NAV.portalLinks.map((item) => {
+                if (item.subItems && item.subItems.length > 0) {
+                  const isExpanded = expandedAccordion === item.id;
+                  return (
+                    <View key={item.id} style={{ marginBottom: 2 }}>
+                      <TouchableOpacity
+                        style={[
+                          styles.drawerItemRow,
+                          isExpanded && styles.drawerItemRowActive,
+                        ]}
+                        onPress={() => toggleAccordion(item.id)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons
+                          name={item.icon}
+                          size={18}
+                          color={isExpanded ? '#22C55E' : '#94A3B8'}
+                          style={{ marginRight: 12 }}
+                        />
+                        <Text
+                          style={[
+                            styles.drawerItemText,
+                            isExpanded && styles.drawerItemTextActive,
+                            { flex: 1 },
+                          ]}
+                        >
+                          {item.title}
+                        </Text>
+                        <Ionicons
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                          size={15}
+                          color={isExpanded ? '#22C55E' : '#94A3B8'}
+                        />
+                      </TouchableOpacity>
+
+                      {isExpanded && (
+                        <View style={styles.accordionSubList}>
+                          {item.subItems.map((sub) => (
+                            <TouchableOpacity
+                              key={sub.id}
+                              style={styles.accordionSubRow}
+                              onPress={() => handleNavClick(sub.route, sub.title)}
+                              activeOpacity={0.7}
+                            >
+                              <View
+                                style={[
+                                  styles.subItemBullet,
+                                  sub.id === 'event-category' && {
+                                    backgroundColor: '#A3E635',
+                                  },
+                                ]}
+                              />
+                              <Text
+                                style={[
+                                  styles.accordionSubText,
+                                  sub.id === 'event-category' && {
+                                    color: '#A3E635',
+                                    fontWeight: '700',
+                                  },
+                                ]}
+                              >
+                                {sub.title}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                  );
+                }
+
+                return (
+                  <TouchableOpacity
+                    key={item.id}
                     style={[
-                      styles.drawerItemText,
-                      item.id === 'home' && styles.drawerItemTextActive,
+                      styles.drawerItemRow,
+                      item.id === 'home' && styles.drawerItemRowActive,
                     ]}
+                    onPress={() => handleNavClick(item.route, item.title)}
+                    activeOpacity={0.7}
                   >
-                    {item.title}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                    <Ionicons
+                      name={item.icon}
+                      size={18}
+                      color={item.id === 'home' ? '#22C55E' : '#94A3B8'}
+                      style={{ marginRight: 12 }}
+                    />
+                    <Text
+                      style={[
+                        styles.drawerItemText,
+                        item.id === 'home' && styles.drawerItemTextActive,
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
 
               {/* SECTION B: DEDICATED ADMIN MANAGEMENT ACCORDIONS */}
               <Text style={[styles.drawerSectionLabel, { marginTop: 20 }]}>
