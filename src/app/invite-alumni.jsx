@@ -35,7 +35,7 @@ export default function InviteAlumniScreen() {
 
   // Invite Link
   const inviteCode = user?.alumniId ? user.alumniId.replace(/[^a-zA-Z0-9]/g, '') : 'VCSG2025';
-  const inviteUrl = `https://alumni.uuhf.ac.in/register?ref=${inviteCode}`;
+  const inviteUrl = `https://alumni.vcsguuhf.ac.in/register?ref=${inviteCode}`;
 
   // Form states
   const [recipientName, setRecipientName] = useState('');

@@ -41,7 +41,7 @@ export const ADMIN_SIDEBAR_NAV = {
     },
     { id: 'alumni', title: 'Alumni', icon: 'people-outline', route: '/alumni-directory' },
     { id: 'nearby', title: 'Alumni Near By', icon: 'location-outline', route: '/alumni-nearby' },
-    { id: 'recruit', title: 'Recruit Campus', icon: 'school-outline', route: 'https://placement.nccfdemo.com/' },
+    { id: 'recruit', title: 'Recruit Campus', icon: 'school-outline', route: 'https://placement.vcsguuhf.ac.in/' },
     { id: 'csr', title: 'CSR', icon: 'heart-outline', route: '/csr' },
     { id: 'reach-out', title: 'Reach Out', icon: 'paper-plane-outline', route: '/contact-us' },
     { id: 'transcript', title: 'Transcript', icon: 'document-text-outline', route: '/contact-us' },

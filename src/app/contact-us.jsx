@@ -72,11 +72,11 @@ const SOCIAL_CHANNELS = [
   {
     id: 'website',
     title: 'University Website',
-    subtitle: 'uuhf.ac.in',
+    subtitle: 'vcsguuhf.ac.in',
     icon: 'globe-outline',
     color: '#059669',
     bg: '#ECFDF5',
-    url: 'https://uuhf.ac.in',
+    url: 'https://vcsguuhf.ac.in',
   },
 ];
 

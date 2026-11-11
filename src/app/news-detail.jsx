@@ -35,7 +35,7 @@ export default function NewsDetailScreen() {
     try {
       await Share.share({
         title: article.title,
-        message: `${article.title}\n\nRead official VCSG UUHF dispatch:\nhttps://alumni.nccfdemo.com/news`,
+        message: `${article.title}\n\nRead official VCSG UUHF dispatch:\nhttps://alumni.vcsguuhf.ac.in/news`,
       });
     } catch (e) {
       // Ignore share cancellation

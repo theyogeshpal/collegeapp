@@ -67,7 +67,7 @@ export const EVENTS_PAGE_DATA = {
       description: 'Hands-on technical symposium and field workshop focusing on walnut nursery establishment, modern budding, and high-altitude propagation techniques for sustainable agroforestry in the Garhwal Himalayas.',
       status: 'Completed',
       image: require('../../assets/images/events/event1_walnut.png'),
-      url: 'https://alumni.nccfdemo.com/all-event',
+      url: 'https://alumni.vcsguuhf.ac.in/all-event',
     },
     {
       id: 'event-2',
@@ -82,7 +82,7 @@ export const EVENTS_PAGE_DATA = {
       description: 'Career Journey of Alumni\n\nAn inspiring interactive conclave where alumni from leading agricultural corporations, research institutes, and entrepreneurial startups return to Bharsar Campus to share their transition pathways, career milestones, and professional insights with current undergraduate and postgraduate scholars.',
       status: 'Completed',
       image: require('../../assets/images/events/event2_career.jpg'),
-      url: 'https://alumni.nccfdemo.com/event-view-details/Career-Journey-of-Alumni',
+      url: 'https://alumni.vcsguuhf.ac.in/event-view-details/Career-Journey-of-Alumni',
     },
     {
       id: 'event-3',
@@ -97,7 +97,7 @@ export const EVENTS_PAGE_DATA = {
       description: 'Alumni Get Together\n\nAn evening of reconnecting, reminiscing campus memories, and celebrating lifelong bonds over dinner and networking with alumni across batches in Dehradun.',
       status: 'Completed',
       image: require('../../assets/images/events/event3_gettogether.jpg'),
-      url: 'https://alumni.nccfdemo.com/event-view-details/Alumni-Get-Together',
+      url: 'https://alumni.vcsguuhf.ac.in/event-view-details/Alumni-Get-Together',
     },
     {
       id: 'event-4',
@@ -112,7 +112,7 @@ export const EVENTS_PAGE_DATA = {
       description: 'Alumni Meet at Bharsar Campus\n\nWelcoming alumni back to the alma mater to tour experimental orchards, review new departmental laboratories, and formalize student scholarship sponsorships.',
       status: 'Completed',
       image: require('../../assets/images/events/event4_meet.jpg'),
-      url: 'https://alumni.nccfdemo.com/event-view-details/Alumni-Meet',
+      url: 'https://alumni.vcsguuhf.ac.in/event-view-details/Alumni-Meet',
     },
   ],
   stories: [
@@ -128,7 +128,7 @@ export const EVENTS_PAGE_DATA = {
       type: 'spotlights',
       isFeatured: true,
       image: require('../../assets/images/stories/story1_lane_of_memories.jpg'),
-      url: 'https://alumni.nccfdemo.com/view-stories/Lane-of-Memories',
+      url: 'https://alumni.vcsguuhf.ac.in/view-stories/Lane-of-Memories',
       paragraphs: [
         'The stone steps leading up to the main administrative block at Bharsar have silently witnessed the footsteps of hundreds of ambitious students across generations.',
         'From early morning frost in the experimental forestry plots to late night discussions on Himalayan flora, the campus carved a distinctive academic discipline that stays forever with our alumni.',
@@ -147,7 +147,7 @@ export const EVENTS_PAGE_DATA = {
       subtitle: 'Cultural Conclave & Bond of 2012',
       type: 'chronicles',
       image: require('../../assets/images/stories/story2_hori_night.jpg'),
-      url: 'https://alumni.nccfdemo.com/view-stories/Hori-Night-Batch-2012',
+      url: 'https://alumni.vcsguuhf.ac.in/view-stories/Hori-Night-Batch-2012',
       paragraphs: [
         'Hori-Night remains etched in the folklore of the 2012 batch at VCSG UUHF. Organized as a student-led cultural conclave, the celebration united scholars from horticulture, forestry, and biotechnology over traditional folk tunes and campfire tales.',
         'In the cold mountain breeze of Bharsar, students shared poetry, Garhwali and Kumaoni ballads, and forged lifelong friendships that remain steadfast more than a decade later.',
@@ -166,7 +166,7 @@ export const EVENTS_PAGE_DATA = {
       subtitle: 'Sustainable Foraging & Himalayan Bioresources',
       type: 'chronicles',
       image: require('../../assets/images/stories/story3_forests_and_food.jpg'),
-      url: 'https://alumni.nccfdemo.com/view-stories/Forests-and-Food',
+      url: 'https://alumni.vcsguuhf.ac.in/view-stories/Forests-and-Food',
       paragraphs: [
         'The wild fruits and uncultivated bio-resources of Himalayan forests hold answers to future nutrition security and climate adaptation.',
         'Field trials conducted during my master\'s research at Ranichauri illuminated how local species such as Seabuckthorn, Kafal, and wild berries support regional communities during lean agriculture seasons.',
@@ -185,7 +185,7 @@ export const EVENTS_PAGE_DATA = {
       subtitle: 'From Student Researcher to Agro-Tech Innovator',
       type: 'chronicles',
       image: require('../../assets/images/stories/story4_campus_dreams.png'),
-      url: 'https://alumni.nccfdemo.com/view-stories/from-campus-dreams-to-professional-impact',
+      url: 'https://alumni.vcsguuhf.ac.in/view-stories/from-campus-dreams-to-professional-impact',
       paragraphs: [
         'Walking through the orchards of VCSG UUHF Bharsar a decade ago, none of us could have predicted how profoundly the Himalayan ecosystem would shape our life careers. The university provided not just theoretical agricultural science, but immersive fieldwork that taught resilience, ecological stewardship, and innovative problem solving.',
         'After graduating in 2016, I set out to bridge the gap between traditional hill agriculture and modern smart-farming solutions. With the technical foundation built at UUHF, our team launched an agro-tech initiative that helps over 1,200 local farmers across Garhwal and Kumaon monitor soil health, optimize cold storage logistics, and secure direct-to-market prices.',
@@ -204,7 +204,7 @@ export const EVENTS_PAGE_DATA = {
       subtitle: 'Connecting Alumni Across Decades',
       type: 'spotlights',
       image: require('../../assets/images/stories/story5_memories_connect.png'),
-      url: 'https://alumni.nccfdemo.com/view-stories/memories-that-connect-every-generation',
+      url: 'https://alumni.vcsguuhf.ac.in/view-stories/memories-that-connect-every-generation',
       paragraphs: [
         'When senior alumni walk through campus today, they see modern laboratories and advanced glasshouses, yet the warmth of the teachers and the sacred silence of the pine trees remains unchanged.',
         'Mentoring young scholars today feels like passing on a sacred torch that was handed to us by our founding professors.',
@@ -223,7 +223,7 @@ export const EVENTS_PAGE_DATA = {
       subtitle: 'Alumni Chapters Sponsor Scholarships',
       type: 'spotlights',
       image: require('../../assets/images/stories/story6_alumni_giving_back.png'),
-      url: 'https://alumni.nccfdemo.com/view-stories/alumni-giving-back-to-the-university-community',
+      url: 'https://alumni.vcsguuhf.ac.in/view-stories/alumni-giving-back-to-the-university-community',
       paragraphs: [
         'In late 2025, alumni chapters from across Dehradun, Delhi, and Bangalore convened to establish the UUHF Student Endowment & Research Fellowship.',
         'Through collective contributions, over ₹25 Lakhs was allocated to fund master\'s dissertation stipends and emergency student assistance.',
@@ -259,7 +259,7 @@ export const ALL_STORIES_PAGE_DATA = {
     badge: 'Featured Story',
     subtitle: 'Journey of VCSG UUHF Bharsar',
     image: require('../../assets/images/stories/story1_lane_of_memories.jpg'),
-    url: 'https://alumni.nccfdemo.com/view-stories/Lane-of-Memories',
+    url: 'https://alumni.vcsguuhf.ac.in/view-stories/Lane-of-Memories',
   },
   latestChroniclesHeading: 'Latest Alumni Chronicles',
   latestChroniclesSub: 'Explore memories, impact reflections, and journeys from our community',

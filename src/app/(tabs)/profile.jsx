@@ -75,7 +75,7 @@ const CONTRIBUTOR_OPTIONS = [
     color: '#D97706',
     bg: '#FFFBEB',
     isExternal: true,
-    link: 'https://placement.nccfdemo.com/',
+    link: 'https://placement.vcsguuhf.ac.in/',
   },
   {
     id: 'lecture',
@@ -175,7 +175,7 @@ export default function ProfileScreen() {
   const handleProtectedAction = (item, subOption = null) => {
     // If it's recruit from campus, redirect directly to official placement portal link
     if (item.id === 'recruit') {
-      Linking.openURL('https://placement.nccfdemo.com/').catch(() => {
+      Linking.openURL('https://placement.vcsguuhf.ac.in/').catch(() => {
         Alert.alert('Error', 'Unable to open placement portal link.');
       });
       return;

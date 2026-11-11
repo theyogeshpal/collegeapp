@@ -35,7 +35,7 @@ export default function NoticeDetailScreen() {
     try {
       await Share.share({
         title: notice.title,
-        message: `VCSG UUHF Official Gazette: ${notice.title}\nDate: ${notice.fullDate || notice.date}\nAuthority: ${notice.authority}\n\nRead original circular at:\nhttps://alumni.nccfdemo.com/our-notice`,
+        message: `VCSG UUHF Official Gazette: ${notice.title}\nDate: ${notice.fullDate || notice.date}\nAuthority: ${notice.authority}\n\nRead original circular at:\nhttps://alumni.vcsguuhf.ac.in/our-notice`,
       });
     } catch (e) {
       // Ignore share cancellation
@@ -43,7 +43,7 @@ export default function NoticeDetailScreen() {
   };
 
   const handleViewAttachment = async () => {
-    const pdfUrl = notice.pdfUrl || 'https://alumni.nccfdemo.com/storage/uploads/notice/7011743433691.pdf';
+    const pdfUrl = notice.pdfUrl || 'https://alumni.vcsguuhf.ac.in/storage/uploads/notice/7011743433691.pdf';
     try {
       const canOpen = await Linking.canOpenURL(pdfUrl);
       if (canOpen) {

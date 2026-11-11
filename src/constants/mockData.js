@@ -10,6 +10,8 @@ export const UNIVERSITY_INFO = {
   campusHeadquarters: 'Bharsar, Pauri Garhwal (Uttarakhand)',
   helpline: '01348-297808',
   email: 'alumniuuhf@gmail.com',
+  website: 'https://vcsguuhf.ac.in',
+  alumniPortal: 'https://alumni.vcsguuhf.ac.in',
   guestGreeting: 'Hello, Guest 👋',
   guestSubtitle: 'Explore. Connect. Grow.',
   notificationCount: 2,
@@ -263,7 +265,7 @@ export const INSPIRING_STORIES = [
     date: 'Mar 31, 2025',
     author: null,
     image: require('../../assets/images/stories/story1_lane_of_memories.jpg'),
-    url: 'https://alumni.nccfdemo.com/view-stories/Lane-of-Memories',
+    url: 'https://alumni.vcsguuhf.ac.in/view-stories/Lane-of-Memories',
   },
   {
     id: 'story-2',
@@ -271,7 +273,7 @@ export const INSPIRING_STORIES = [
     date: 'Mar 31, 2025',
     author: null,
     image: require('../../assets/images/stories/story2_hori_night.jpg'),
-    url: 'https://alumni.nccfdemo.com/view-stories/Hori-Night-Batch-2012',
+    url: 'https://alumni.vcsguuhf.ac.in/view-stories/Hori-Night-Batch-2012',
   },
   {
     id: 'story-3',
@@ -279,7 +281,7 @@ export const INSPIRING_STORIES = [
     date: 'Mar 30, 2025',
     author: null,
     image: require('../../assets/images/stories/story3_forests_and_food.jpg'),
-    url: 'https://alumni.nccfdemo.com/view-stories/Forests-and-Food',
+    url: 'https://alumni.vcsguuhf.ac.in/view-stories/Forests-and-Food',
   },
   {
     id: 'story-4',
@@ -287,7 +289,7 @@ export const INSPIRING_STORIES = [
     date: 'Oct 12, 2025',
     author: 'Er. Rahul Rawat',
     image: require('../../assets/images/stories/story4_campus_dreams.png'),
-    url: 'https://alumni.nccfdemo.com/view-stories/from-campus-dreams-to-professional-impact',
+    url: 'https://alumni.vcsguuhf.ac.in/view-stories/from-campus-dreams-to-professional-impact',
   },
   {
     id: 'story-5',
@@ -295,7 +297,7 @@ export const INSPIRING_STORIES = [
     date: 'Nov 05, 2025',
     author: 'Dr. Sunita Joshi',
     image: require('../../assets/images/stories/story5_memories_connect.png'),
-    url: 'https://alumni.nccfdemo.com/view-stories/memories-that-connect-every-generation',
+    url: 'https://alumni.vcsguuhf.ac.in/view-stories/memories-that-connect-every-generation',
   },
   {
     id: 'story-6',
@@ -303,7 +305,7 @@ export const INSPIRING_STORIES = [
     date: 'Dec 18, 2025',
     author: 'Amit Negi',
     image: require('../../assets/images/stories/story6_alumni_giving_back.png'),
-    url: 'https://alumni.nccfdemo.com/view-stories/alumni-giving-back-to-the-university-community',
+    url: 'https://alumni.vcsguuhf.ac.in/view-stories/alumni-giving-back-to-the-university-community',
   },
 ];
 
@@ -403,7 +405,7 @@ export const COMMUNITY_NEWS = [
     date: 'Apr 04, 2025',
     actionText: 'Read Full Article',
     image: require('../../assets/images/news/news1_niftem.jpg'),
-    url: 'https://alumni.nccfdemo.com/news-view-details/VCSG-UUHF-and-NIFTEM-T-sign-MoU-for-collaborative-research',
+    url: 'https://alumni.vcsguuhf.ac.in/news-view-details/VCSG-UUHF-and-NIFTEM-T-sign-MoU-for-collaborative-research',
   },
   {
     id: 'news-2',
@@ -412,7 +414,7 @@ export const COMMUNITY_NEWS = [
     date: 'Sep 15, 2026',
     actionText: 'Explore News',
     image: require('../../assets/images/news/news2_conclave.png'),
-    url: 'https://alumni.nccfdemo.com/our-news',
+    url: 'https://alumni.vcsguuhf.ac.in/our-news',
   },
   {
     id: 'news-3',
@@ -421,7 +423,7 @@ export const COMMUNITY_NEWS = [
     date: 'Aug 28, 2026',
     actionText: 'Explore News',
     image: require('../../assets/images/news/news3_horticulture.png'),
-    url: 'https://alumni.nccfdemo.com/our-news',
+    url: 'https://alumni.vcsguuhf.ac.in/our-news',
   },
   {
     id: 'news-4',
@@ -430,7 +432,7 @@ export const COMMUNITY_NEWS = [
     date: 'Jul 19, 2026',
     actionText: 'Explore News',
     image: require('../../assets/images/news/news4_mentorship.png'),
-    url: 'https://alumni.nccfdemo.com/our-news',
+    url: 'https://alumni.vcsguuhf.ac.in/our-news',
   },
   {
     id: 'news-5',
@@ -439,7 +441,7 @@ export const COMMUNITY_NEWS = [
     date: 'Jun 10, 2026',
     actionText: 'Explore News',
     image: require('../../assets/images/news/news5_community.png'),
-    url: 'https://alumni.nccfdemo.com/our-news',
+    url: 'https://alumni.vcsguuhf.ac.in/our-news',
   },
   {
     id: 'news-6',
@@ -448,7 +450,7 @@ export const COMMUNITY_NEWS = [
     date: 'May 04, 2026',
     actionText: 'Explore News',
     image: require('../../assets/images/news/news6_facilities.png'),
-    url: 'https://alumni.nccfdemo.com/our-news',
+    url: 'https://alumni.vcsguuhf.ac.in/our-news',
   },
 ];
 

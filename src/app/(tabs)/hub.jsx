@@ -75,7 +75,7 @@ export default function NewsHubScreen() {
   };
 
   const handleNoticeDownload = async (notice) => {
-    const pdfUrl = notice.pdfUrl || 'https://alumni.nccfdemo.com/storage/uploads/notice/7011743433691.pdf';
+    const pdfUrl = notice.pdfUrl || 'https://alumni.vcsguuhf.ac.in/storage/uploads/notice/7011743433691.pdf';
     try {
       const canOpen = await Linking.canOpenURL(pdfUrl);
       if (canOpen) {
