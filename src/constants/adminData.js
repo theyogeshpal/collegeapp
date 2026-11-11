@@ -18,7 +18,17 @@ export const ADMIN_SIDEBAR_NAV = {
       ],
     },
     { id: 'opportunities', title: 'Share Opportunities', icon: 'briefcase-outline', route: '/share-opportunities' },
-    { id: 'stories', title: 'Stories', icon: 'book-outline', route: '/(tabs)/hub' },
+    {
+      id: 'stories',
+      title: 'Stories',
+      icon: 'book-outline',
+      subItems: [
+        { id: 'create-story', title: 'Create Story', route: '/create-story' },
+        { id: 'pending-story', title: 'Pending Story', route: '/admin/story-pending' },
+        { id: 'my-story', title: 'My Story', route: '/my-stories' },
+        { id: 'all-story', title: 'All Story', route: '/all-stories' },
+      ],
+    },
     { id: 'alumni', title: 'Alumni', icon: 'people-outline', route: '/alumni-directory' },
     { id: 'nearby', title: 'Alumni Near By', icon: 'location-outline', route: '/alumni-nearby' },
     { id: 'recruit', title: 'Recruit Campus', icon: 'school-outline', route: 'https://placement.nccfdemo.com/' },
