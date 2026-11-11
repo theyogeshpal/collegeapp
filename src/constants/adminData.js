@@ -17,7 +17,17 @@ export const ADMIN_SIDEBAR_NAV = {
         { id: 'my-ticket', title: 'My Ticket', route: '/my-tickets' },
       ],
     },
-    { id: 'opportunities', title: 'Share Opportunities', icon: 'briefcase-outline', route: '/share-opportunities' },
+    {
+      id: 'opportunities',
+      title: 'Share Opportunities',
+      icon: 'briefcase-outline',
+      subItems: [
+        { id: 'create-opportunity', title: 'Create Share Opportunities', route: '/create-share-opportunity' },
+        { id: 'pending-opportunity', title: 'Pending Share Opportunities', route: '/admin/opportunity-pending' },
+        { id: 'my-opportunity', title: 'My Sharing Opportunities', route: '/my-share-opportunities' },
+        { id: 'all-opportunity', title: 'All Sharing Opportunities', route: '/all-share-opportunities' },
+      ],
+    },
     {
       id: 'stories',
       title: 'Stories',
