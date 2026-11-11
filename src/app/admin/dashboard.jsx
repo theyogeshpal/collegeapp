@@ -140,7 +140,7 @@ export default function AdminDashboardScreen() {
           <View style={styles.pendingCard}>
             <TouchableOpacity
               style={styles.pendingItemRow}
-              onPress={() => router.push('/alumni-directory')}
+              onPress={() => router.push('/admin/manage-alumni-pending')}
               activeOpacity={0.7}
             >
               <View style={styles.pendingItemLeft}>
@@ -228,7 +228,7 @@ export default function AdminDashboardScreen() {
           <View style={styles.shortcutsGrid}>
             <TouchableOpacity
               style={styles.shortcutBtn}
-              onPress={() => router.push('/alumni-directory')}
+              onPress={() => router.push('/admin/manage-alumni')}
               activeOpacity={0.75}
             >
               <Ionicons name="people" size={20} color="#0B3B82" />

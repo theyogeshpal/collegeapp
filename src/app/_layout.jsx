@@ -185,6 +185,20 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="admin/manage-alumni"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="admin/manage-alumni-pending"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
               name="create-story"
               options={{
                 headerShown: false,

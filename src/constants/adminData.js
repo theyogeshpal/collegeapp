@@ -52,9 +52,8 @@ export const ADMIN_SIDEBAR_NAV = {
       title: 'Manage Alumni',
       icon: 'people',
       subItems: [
-        { id: 'all-alumni', title: 'All Alumni List', route: '/admin/manage-alumni' },
-        { id: 'pending-alumni', title: 'Pending Approvals', route: '/admin/manage-alumni?status=pending' },
-        { id: 'add-alumni', title: 'Add New Alumni', route: '/admin/manage-alumni/create' },
+        { id: 'all-alumni', title: 'All List', route: '/admin/manage-alumni' },
+        { id: 'pending-alumni', title: 'Pending List', route: '/admin/manage-alumni-pending' },
       ],
     },
     {
