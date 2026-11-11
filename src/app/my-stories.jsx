@@ -10,6 +10,7 @@ import {
   Platform,
   StatusBar,
   Dimensions,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,10 +37,8 @@ export default function MyStoriesScreen() {
   const filteredStories = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return myStories;
-    return myStories.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
+    return myStories.filter((item) =>
+      item.title.toLowerCase().includes(q)
     );
   }, [myStories, searchQuery]);
 
@@ -54,7 +53,7 @@ export default function MyStoriesScreen() {
           style: 'destructive',
           onPress: () => {
             setMyStories((prev) => prev.filter((s) => s.id !== item.id));
-            Alert.alert('Deleted', `"${item.title}" has been removed.`);
+            Alert.alert('Deleted', `"${item.title}" has been deleted.`);
           },
         },
       ]
@@ -62,7 +61,13 @@ export default function MyStoriesScreen() {
   };
 
   const handleEdit = (item) => {
-    Alert.alert('Edit Story', `Edit details for "${item.title}".`);
+    Alert.alert('Edit Story', `Opening editor for "${item.title}"...`, [
+      {
+        text: 'Proceed to Edit',
+        onPress: () => router.push('/create-story'),
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const handleView = (item) => {
@@ -109,19 +114,29 @@ export default function MyStoriesScreen() {
         <View style={styles.pageHeaderRow}>
           <View>
             <Text style={styles.pageTitle}>My Story</Text>
-            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/story/my-story</Text>
+            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/stories/list</Text>
           </View>
+
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={() => router.push('/create-story')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="add" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+            <Text style={styles.headerActionBtnText}>Add Story</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Card Container */}
         <View style={styles.cardContainer}>
           {/* Controls Bar: Search & Show Entries */}
           <View style={styles.controlsRow}>
+            {/* Search Input ('Search news' placeholder as per web) */}
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Search story..."
+                placeholder="Search news"
                 placeholderTextColor="#94A3B8"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -133,28 +148,30 @@ export default function MyStoriesScreen() {
               )}
             </View>
 
+            {/* Entries Dropdown */}
             <View style={styles.entriesWrapper}>
               <Text style={styles.entriesLabel}>Show</Text>
               <TouchableOpacity
-                style={styles.entriesPill}
+                style={styles.entriesSelector}
                 onPress={() => setShowEntriesDropdown(!showEntriesDropdown)}
                 activeOpacity={0.8}
               >
-                <Text style={styles.entriesPillText}>{entriesPerPage}</Text>
-                <Ionicons name="chevron-down" size={12} color="#475569" style={{ marginLeft: 4 }} />
+                <Text style={styles.entriesValue}>{entriesPerPage}</Text>
+                <Ionicons name="chevron-down" size={14} color="#64748B" />
               </TouchableOpacity>
               <Text style={styles.entriesLabel}>entries</Text>
             </View>
           </View>
 
+          {/* Entries Dropdown Popover */}
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
                 <TouchableOpacity
                   key={num}
                   style={[
-                    styles.entriesDropdownItem,
-                    entriesPerPage === num && styles.entriesDropdownItemActive,
+                    styles.entriesOption,
+                    entriesPerPage === num && styles.entriesOptionActive,
                   ]}
                   onPress={() => {
                     setEntriesPerPage(num);
@@ -163,8 +180,8 @@ export default function MyStoriesScreen() {
                 >
                   <Text
                     style={[
-                      styles.entriesDropdownText,
-                      entriesPerPage === num && styles.entriesDropdownTextActive,
+                      styles.entriesOptionText,
+                      entriesPerPage === num && styles.entriesOptionTextActive,
                     ]}
                   >
                     {num} entries
@@ -174,15 +191,15 @@ export default function MyStoriesScreen() {
             </View>
           )}
 
-          {/* View Mode Toggle: Card View vs Table View */}
-          <View style={styles.viewModeToggleRow}>
+          {/* View Mode Switcher Pill */}
+          <View style={styles.viewToggleContainer}>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
               onPress={() => setViewMode('cards')}
               activeOpacity={0.8}
             >
               <Ionicons
-                name="albums-outline"
+                name="apps-outline"
                 size={14}
                 color={viewMode === 'cards' ? '#0B3B82' : '#64748B'}
                 style={{ marginRight: 6 }}
@@ -226,39 +243,33 @@ export default function MyStoriesScreen() {
                 <View style={styles.emptyCardState}>
                   <Ionicons name="book-outline" size={42} color="#CBD5E1" style={{ marginBottom: 8 }} />
                   <Text style={styles.emptyCardTitle}>No Stories Found</Text>
-                  <Text style={styles.emptyCardSubtitle}>You haven't published any stories yet. Share your journey today!</Text>
+                  <Text style={styles.emptyCardSubtitle}>No data available in table</Text>
                 </View>
               ) : (
                 filteredStories.slice(0, entriesPerPage).map((item) => (
                   <View key={item.id} style={styles.storyItemCard}>
                     <View style={styles.cardHeaderRow}>
-                      <View style={{ flex: 1, paddingRight: 8 }}>
+                      {item.image && (
+                        <Image source={item.image} style={styles.cardThumbImg} resizeMode="cover" />
+                      )}
+                      <View style={{ flex: 1, paddingLeft: 12 }}>
                         <Text style={styles.cardStoryTitle}>{item.title}</Text>
-                        <View style={styles.cardCategoryRow}>
-                          <View style={styles.categoryPill}>
-                            <Text style={styles.categoryPillText}>{item.category}</Text>
+                        <View style={styles.cardStatusRow}>
+                          <View style={styles.statusPublishedBadge}>
+                            <Text style={styles.statusPublishedText}>{item.status}</Text>
                           </View>
-                          <View style={styles.statusApprovedBadge}>
-                            <Text style={styles.statusApprovedText}>{item.status}</Text>
-                          </View>
-                          <View style={styles.viewsBadge}>
-                            <Ionicons name="eye-outline" size={11} color="#64748B" style={{ marginRight: 3 }} />
-                            <Text style={styles.viewsBadgeText}>{item.viewsCount} views</Text>
-                          </View>
+                          {item.date ? (
+                            <Text style={styles.cardDateText}>{item.date}</Text>
+                          ) : null}
                         </View>
                       </View>
                     </View>
 
-                    <Text style={styles.cardStorySummary}>{item.summary}</Text>
+                    {item.summary ? (
+                      <Text style={styles.cardStorySummary}>{item.summary}</Text>
+                    ) : null}
 
                     <View style={styles.cardDivider} />
-
-                    <View style={styles.cardMetaGrid}>
-                      <View style={styles.cardMetaItem}>
-                        <Ionicons name="calendar-outline" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
-                        <Text style={styles.cardMetaText}>{item.date}</Text>
-                      </View>
-                    </View>
 
                     <View style={styles.cardActionRow}>
                       <TouchableOpacity
@@ -308,67 +319,69 @@ export default function MyStoriesScreen() {
                 contentContainerStyle={styles.horizontalTableScroll}
               >
                 <View style={styles.tableInnerWrapper}>
-                  {/* Table Header Row */}
+                  {/* Table Header Row: Image | Title | Status | Action */}
                   <View style={styles.tableHeaderRow}>
-                    <Text style={[styles.tableHeaderCell, { width: 190 }]}>Story Title</Text>
-                    <Text style={[styles.tableHeaderCell, { width: 140 }]}>Category</Text>
-                    <Text style={[styles.tableHeaderCell, { width: 120 }]}>Date</Text>
-                    <Text style={[styles.tableHeaderCell, { width: 95 }]}>Status</Text>
-                    <Text style={[styles.tableHeaderCell, { width: 80 }]}>Views</Text>
-                    <Text style={[styles.tableHeaderCell, { width: 100, textAlign: 'center' }]}>Action</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 80, textAlign: 'center' }]}>Image</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 220 }]}>Title</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 110, textAlign: 'center' }]}>Status</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 120, textAlign: 'center' }]}>Action</Text>
                   </View>
 
-                  {/* Table Rows */}
+                  {/* Table Body */}
                   {filteredStories.length === 0 ? (
-                    <View style={styles.emptyTableState}>
-                      <Text style={styles.emptyTableText}>No stories found</Text>
+                    <View style={styles.emptyTableStateRow}>
+                      <Text style={styles.emptyTableText}>No data available in table</Text>
                     </View>
                   ) : (
-                    filteredStories.slice(0, entriesPerPage).map((item, idx) => (
+                    filteredStories.slice(0, entriesPerPage).map((item, index) => (
                       <View
                         key={item.id}
                         style={[
                           styles.tableDataRow,
-                          idx % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd,
+                          index % 2 === 1 && styles.tableDataRowEven,
                         ]}
                       >
-                        <View style={{ width: 190, paddingRight: 10 }}>
-                          <Text style={styles.storyTitleText}>{item.title}</Text>
+                        {/* Image Column */}
+                        <View style={[styles.tableDataCell, { width: 80, alignItems: 'center' }]}>
+                          {item.image ? (
+                            <Image source={item.image} style={styles.tableThumbImg} resizeMode="cover" />
+                          ) : (
+                            <View style={styles.tableNoImg}>
+                              <Ionicons name="image-outline" size={16} color="#94A3B8" />
+                            </View>
+                          )}
                         </View>
-                        <View style={{ width: 140 }}>
-                          <View style={styles.categoryPill}>
-                            <Text style={styles.categoryPillText}>{item.category}</Text>
+
+                        {/* Title Column */}
+                        <View style={[styles.tableDataCell, { width: 220 }]}>
+                          <Text style={styles.tableTitleText} numberOfLines={2}>
+                            {item.title}
+                          </Text>
+                        </View>
+
+                        {/* Status Column */}
+                        <View style={[styles.tableDataCell, { width: 110, alignItems: 'center' }]}>
+                          <View style={styles.statusPublishedBadge}>
+                            <Text style={styles.statusPublishedText}>{item.status}</Text>
                           </View>
                         </View>
-                        <View style={{ width: 120 }}>
-                          <Text style={styles.metaText}>{item.date}</Text>
-                        </View>
-                        <View style={{ width: 95 }}>
-                          <View style={styles.statusApprovedBadge}>
-                            <Text style={styles.statusApprovedText}>{item.status}</Text>
-                          </View>
-                        </View>
-                        <View style={{ width: 80 }}>
-                          <Text style={styles.metaText}>{item.viewsCount}</Text>
-                        </View>
-                        <View style={[styles.actionCol, { width: 100, justifyContent: 'center' }]}>
+
+                        {/* Action Column: Edit & Delete Icons */}
+                        <View style={[styles.tableDataCell, { width: 120, flexDirection: 'row', justifyContent: 'center', gap: 8 }]}>
                           <TouchableOpacity
-                            style={styles.actionIconBtn}
-                            onPress={() => handleView(item)}
-                          >
-                            <Ionicons name="eye-outline" size={15} color="#0B3B82" />
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={[styles.actionIconBtn, { marginLeft: 6 }]}
+                            style={[styles.tableActionIconBtn, { backgroundColor: '#F8FAFC' }]}
                             onPress={() => handleEdit(item)}
+                            activeOpacity={0.7}
                           >
-                            <Ionicons name="create-outline" size={15} color="#475569" />
+                            <Ionicons name="create-outline" size={16} color="#64748B" />
                           </TouchableOpacity>
+
                           <TouchableOpacity
-                            style={[styles.actionIconBtn, { marginLeft: 6 }]}
+                            style={[styles.tableActionIconBtn, { backgroundColor: '#FEF2F2' }]}
                             onPress={() => handleDelete(item)}
+                            activeOpacity={0.7}
                           >
-                            <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                            <Ionicons name="trash-outline" size={16} color="#DC2626" />
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -379,18 +392,32 @@ export default function MyStoriesScreen() {
             </>
           )}
 
-          {/* Table Footer */}
+          {/* Table Footer: Showing entries & Pagination */}
           <View style={styles.tableFooterRow}>
-            <Text style={styles.footerCountText}>
-              Showing 1 to {Math.min(filteredStories.length, entriesPerPage)} of {filteredStories.length} entries
+            <Text style={styles.showingEntriesText}>
+              Showing {filteredStories.length === 0 ? 0 : 1} to{' '}
+              {Math.min(filteredStories.length, entriesPerPage)} of {filteredStories.length} entries
             </Text>
 
             <View style={styles.paginationRow}>
-              <TouchableOpacity style={styles.pageBtn} disabled>
-                <Text style={styles.pageBtnText}>«</Text>
+              <TouchableOpacity
+                style={[styles.pageNavBtn, styles.pageNavBtnDisabled]}
+                disabled
+              >
+                <Text style={styles.pageNavBtnText}>«</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.pageBtn} disabled>
-                <Text style={styles.pageBtnText}>»</Text>
+
+              {filteredStories.length > 0 && (
+                <TouchableOpacity style={[styles.pageNavBtn, styles.pageNavBtnActive]}>
+                  <Text style={[styles.pageNavBtnText, styles.pageNavBtnTextActive]}>1</Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                style={[styles.pageNavBtn, styles.pageNavBtnDisabled]}
+                disabled
+              >
+                <Text style={styles.pageNavBtnText}>»</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -409,39 +436,40 @@ const styles = StyleSheet.create({
     backgroundColor: '#071D3F',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 14,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(200, 153, 51, 0.25)',
   },
   backButton: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   topBarCenter: {
-    alignItems: 'center',
+    flex: 1,
+    marginLeft: 12,
   },
   topBarTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.5,
   },
   topBarSubtitle: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#C89933',
-    letterSpacing: 1,
-    marginTop: 2,
+    letterSpacing: 0.8,
   },
   topBarHomeBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -452,46 +480,70 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   pageHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 16,
   },
   pageTitle: {
     fontSize: 22,
     fontWeight: '800',
     color: '#0F172A',
+    letterSpacing: -0.3,
   },
   pageSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#64748B',
     marginTop: 2,
   },
+  headerActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0B3B82',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  headerActionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
   cardContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 14,
     padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8 },
-      android: { elevation: 2 },
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 2,
+      },
     }),
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
-    gap: 12,
+    marginBottom: 14,
+    gap: 10,
   },
   searchBox: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
     paddingHorizontal: 12,
-    height: 42,
+    paddingVertical: 8,
   },
   searchInput: {
     flex: 1,
@@ -502,62 +554,72 @@ const styles = StyleSheet.create({
   entriesWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   entriesLabel: {
     fontSize: 12,
     color: '#64748B',
   },
-  entriesPill: {
+  entriesSelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
+    borderRadius: 6,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 6,
+    gap: 4,
   },
-  entriesPillText: {
+  entriesValue: {
     fontSize: 12,
     fontWeight: '700',
     color: '#0F172A',
   },
   entriesDropdownMenu: {
     position: 'absolute',
-    top: 60,
     right: 16,
+    top: 60,
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    zIndex: 99,
-    paddingVertical: 4,
-    width: 110,
-    elevation: 6,
+    borderColor: '#CBD5E1',
+    zIndex: 999,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 5,
+      },
+    }),
   },
-  entriesDropdownItem: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+  entriesOption: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
-  entriesDropdownItemActive: {
+  entriesOptionActive: {
     backgroundColor: '#EFF6FF',
   },
-  entriesDropdownText: {
+  entriesOptionText: {
     fontSize: 12,
     color: '#334155',
   },
-  entriesDropdownTextActive: {
-    color: '#0B3B82',
+  entriesOptionTextActive: {
     fontWeight: '700',
+    color: '#0B3B82',
   },
-  viewModeToggleRow: {
+  viewToggleContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: '#F1F5F9',
-    borderRadius: 10,
+    borderRadius: 8,
     padding: 3,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   viewToggleBtn: {
     flex: 1,
@@ -565,13 +627,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 7,
-    borderRadius: 8,
+    borderRadius: 6,
   },
   viewToggleBtnActive: {
     backgroundColor: '#FFFFFF',
     ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 },
-      android: { elevation: 2 },
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.08,
+        shadowRadius: 2,
+      },
+      android: {
+        elevation: 1,
+      },
     }),
   },
   viewToggleText: {
@@ -583,253 +652,231 @@ const styles = StyleSheet.create({
     color: '#0B3B82',
     fontWeight: '700',
   },
-  cardsListContainer: {
-    gap: 12,
-    marginBottom: 14,
-  },
-  storyItemCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4 },
-      android: { elevation: 1 },
-    }),
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  cardStoryTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 6,
-  },
-  cardCategoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  categoryPill: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
-  },
-  categoryPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0B3B82',
-  },
-  statusApprovedBadge: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  statusApprovedText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#166534',
-  },
-  viewsBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  viewsBadgeText: {
-    fontSize: 10.5,
-    color: '#64748B',
-    fontWeight: '600',
-  },
-  cardStorySummary: {
-    fontSize: 12.5,
-    color: '#475569',
-    marginTop: 8,
-    lineHeight: 18,
-  },
-  cardDivider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginVertical: 10,
-  },
-  cardMetaGrid: {
-    gap: 6,
-    marginBottom: 12,
-  },
-  cardMetaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  cardMetaText: {
-    fontSize: 12,
-    color: '#475569',
-  },
-  cardActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 2,
-  },
-  cardActionPillBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  cardActionPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0B3B82',
-  },
-  emptyCardState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  emptyCardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  emptyCardSubtitle: {
-    fontSize: 12,
-    color: '#94A3B8',
-    textAlign: 'center',
-    marginTop: 4,
-    paddingHorizontal: 20,
-  },
   scrollHintBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
+    justifyContent: 'center',
     backgroundColor: '#EFF6FF',
+    paddingVertical: 6,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    borderRadius: 6,
     marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
   },
   scrollHintText: {
     fontSize: 11,
     color: '#0B3B82',
     fontWeight: '600',
   },
-  horizontalTableScroll: {
-    paddingBottom: 6,
+  cardsListContainer: {
+    gap: 12,
+    marginBottom: 14,
   },
-  tableInnerWrapper: {
-    minWidth: 850,
-  },
-  tableHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    minWidth: 850,
-  },
-  tableHeaderCell: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  emptyTableState: {
-    width: 850,
+  emptyCardState: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 36,
   },
-  emptyTableText: {
-    fontSize: 13.5,
+  emptyCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#475569',
+    marginBottom: 4,
+  },
+  emptyCardSubtitle: {
+    fontSize: 12,
+    color: '#94A3B8',
+  },
+  storyItemCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cardThumbImg: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+  },
+  cardStoryTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 4,
+  },
+  cardStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  statusPublishedBadge: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  statusPublishedText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#15803D',
+  },
+  cardDateText: {
+    fontSize: 11,
     color: '#64748B',
-    fontStyle: 'italic',
+  },
+  cardStorySummary: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 8,
+    lineHeight: 17,
+  },
+  cardDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginVertical: 10,
+  },
+  cardActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+  },
+  cardActionPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+  },
+  cardActionPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0B3B82',
+  },
+  horizontalTableScroll: {
+    paddingBottom: 6,
+  },
+  tableInnerWrapper: {
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    overflow: 'hidden',
+    minWidth: 520,
+  },
+  tableHeaderRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  tableHeaderCell: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  emptyTableStateRow: {
+    paddingVertical: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  emptyTableText: {
+    fontSize: 13,
+    color: '#64748B',
   },
   tableDataRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
   },
-  tableRowEven: {
-    backgroundColor: '#FFFFFF',
+  tableDataRowEven: {
+    backgroundColor: '#FAFAFA',
   },
-  tableRowOdd: {
-    backgroundColor: '#FCFDFF',
+  tableDataCell: {
+    justifyContent: 'center',
   },
-  storyTitleText: {
+  tableThumbImg: {
+    width: 48,
+    height: 38,
+    borderRadius: 4,
+  },
+  tableNoImg: {
+    width: 48,
+    height: 38,
+    borderRadius: 4,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tableTitleText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#0F172A',
   },
-  metaText: {
-    fontSize: 11.5,
-    color: '#475569',
-  },
-  actionCol: {
-    width: 100,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  actionIconBtn: {
-    padding: 6,
+  tableActionIconBtn: {
+    width: 32,
+    height: 32,
     borderRadius: 6,
-    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   tableFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 14,
-    marginTop: 8,
+    marginTop: 14,
+    paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
   },
-  footerCountText: {
-    fontSize: 12,
+  showingEntriesText: {
+    fontSize: 11,
     color: '#64748B',
   },
   paginationRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 4,
   },
-  pageBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 6,
+  pageNavBtn: {
+    minWidth: 28,
+    height: 28,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    borderColor: '#CBD5E1',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 6,
   },
-  pageBtnText: {
-    fontSize: 14,
-    color: '#94A3B8',
-    fontWeight: '600',
+  pageNavBtnActive: {
+    backgroundColor: '#0B3B82',
+    borderColor: '#0B3B82',
+  },
+  pageNavBtnDisabled: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  pageNavBtnText: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  pageNavBtnTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
 });

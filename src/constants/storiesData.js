@@ -4,6 +4,7 @@ export const PENDING_STORIES_LIST = [
   {
     id: 'pend-story-1',
     title: 'Himalayan Apple Farming Innovations',
+    image: require('../../assets/images/stories/story3_forests_and_food.jpg'),
     author: 'Rajesh Singh',
     batch: 'Batch of 2019',
     category: 'Horticulture Research',
@@ -14,6 +15,7 @@ export const PENDING_STORIES_LIST = [
   {
     id: 'pend-story-2',
     title: 'My Journey from Bharsar to ICAR Scientist',
+    image: require('../../assets/images/stories/story4_campus_dreams.png'),
     author: 'Dr. Kavita Rawat',
     batch: 'Batch of 2015',
     category: 'Career Milestone',
@@ -27,22 +29,13 @@ export const MY_STORIES_LIST = [
   {
     id: 'my-story-1',
     title: 'Lane of Memories',
+    image: require('../../assets/images/stories/story1_lane_of_memories.jpg'),
     category: 'Campus Retrospective',
     author: 'Administrator Alumni',
     date: '31st Mar, 2025',
-    status: 'Approved',
+    status: 'Published',
     viewsCount: 342,
     summary: 'Reflections on the misty stone lanes, pine trees, and early morning forestry walks at Bharsar.',
-  },
-  {
-    id: 'my-story-2',
-    title: 'Forests and Food',
-    category: 'Forest Ecology',
-    author: 'Administrator Alumni',
-    date: '30th Mar, 2025',
-    status: 'Approved',
-    viewsCount: 218,
-    summary: 'Wild fruits and sustainable foraging resources of the Garhwal Himalayas.',
   },
 ];
 
@@ -50,6 +43,7 @@ export const ALL_STORIES_LIST = [
   {
     id: 'story-1',
     title: 'Lane of Memories',
+    image: require('../../assets/images/stories/story1_lane_of_memories.jpg'),
     category: 'Campus Retrospective',
     author: 'UUHF Heritage Society',
     batch: 'Heritage Circle',
@@ -60,6 +54,7 @@ export const ALL_STORIES_LIST = [
   {
     id: 'story-2',
     title: 'Hori-Night (Batch 2012)',
+    image: require('../../assets/images/stories/story2_hori_night.jpg'),
     category: 'Campus Life',
     author: 'Batch of 2012 Alumni',
     batch: 'Batch of 2012',
@@ -70,6 +65,7 @@ export const ALL_STORIES_LIST = [
   {
     id: 'story-3',
     title: 'Forests and Food',
+    image: require('../../assets/images/stories/story3_forests_and_food.jpg'),
     category: 'Forest Ecology',
     author: 'Dr. Ananya Pant',
     batch: 'Batch of 2014',
@@ -80,6 +76,7 @@ export const ALL_STORIES_LIST = [
   {
     id: 'story-4',
     title: 'From Campus Dreams to Professional Impact',
+    image: require('../../assets/images/stories/story4_campus_dreams.png'),
     category: 'Agro-Tech Journey',
     author: 'Er. Rahul Rawat',
     batch: 'Batch of 2016',
@@ -90,6 +87,7 @@ export const ALL_STORIES_LIST = [
   {
     id: 'story-5',
     title: 'Memories That Connect Every Generation',
+    image: require('../../assets/images/stories/story5_memories_connect.png'),
     category: 'Heritage & Roots',
     author: 'Dr. Sunita Joshi',
     batch: 'Batch of 2010',
@@ -100,6 +98,7 @@ export const ALL_STORIES_LIST = [
   {
     id: 'story-6',
     title: 'Alumni Giving Back to the University Community',
+    image: require('../../assets/images/stories/story6_alumni_giving_back.png'),
     category: 'Philanthropy & Giving',
     author: 'Amit Negi',
     batch: 'Batch of 2015',
