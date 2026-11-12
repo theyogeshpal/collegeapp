@@ -259,10 +259,10 @@ export default function ShareOpportunitiesScreen() {
                 <TouchableOpacity
                   style={[styles.postOpportunityBtn, { marginTop: 10, backgroundColor: '#FFFFFF', borderColor: '#CBD5E1' }]}
                   activeOpacity={0.85}
-                  onPress={() => Linking.openURL('https://placement.vcsguuhf.ac.in/')}
+                  onPress={() => router.push('/recruit-campus')}
                 >
-                  <Ionicons name="open-outline" size={15} color="#071D3F" style={{ marginRight: 6 }} />
-                  <Text style={[styles.postOpportunityBtnText, { color: '#071D3F' }]}>Recruit from Campus (Placement Portal)</Text>
+                  <Ionicons name="school-outline" size={15} color="#071D3F" style={{ marginRight: 6 }} />
+                  <Text style={[styles.postOpportunityBtnText, { color: '#071D3F' }]}>Recruit from Campus (Hiring Inquiry)</Text>
                 </TouchableOpacity>
               </View>
             ) : (

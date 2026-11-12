@@ -173,11 +173,9 @@ export default function ProfileScreen() {
 
   // Protected Auth Guard for any Contributor or Assistance Action
   const handleProtectedAction = (item, subOption = null) => {
-    // If it's recruit from campus, redirect directly to official placement portal link
+    // If it's recruit from campus, open native recruitment form
     if (item.id === 'recruit') {
-      Linking.openURL('https://placement.vcsguuhf.ac.in/').catch(() => {
-        Alert.alert('Error', 'Unable to open placement portal link.');
-      });
+      router.push('/recruit-campus');
       return;
     }
 

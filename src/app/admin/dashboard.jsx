@@ -255,6 +255,24 @@ export default function AdminDashboardScreen() {
 
             <TouchableOpacity
               style={styles.shortcutBtn}
+              onPress={() => router.push('/admin/recruit-campus')}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="reader" size={20} color="#0B3B82" />
+              <Text style={styles.shortcutBtnText}>Recruit Campus</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.shortcutBtn}
+              onPress={() => router.push('/admin/csr-fundraising-verticals')}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="leaf" size={20} color="#059669" />
+              <Text style={styles.shortcutBtnText}>CSR Verticals</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.shortcutBtn}
               onPress={() => router.push('/admin')}
               activeOpacity={0.75}
             >

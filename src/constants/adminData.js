@@ -41,8 +41,16 @@ export const ADMIN_SIDEBAR_NAV = {
     },
     { id: 'alumni', title: 'Alumni', icon: 'people-outline', route: '/alumni-directory' },
     { id: 'nearby', title: 'Alumni Near By', icon: 'location-outline', route: '/alumni-nearby' },
-    { id: 'recruit', title: 'Recruit Campus', icon: 'school-outline', route: 'https://placement.vcsguuhf.ac.in/' },
-    { id: 'csr', title: 'CSR', icon: 'heart-outline', route: '/csr' },
+    { id: 'recruit', title: 'Recruit Campus', icon: 'reader-outline', route: '/admin/recruit-campus' },
+    {
+      id: 'csr',
+      title: 'CSR',
+      icon: 'calendar-outline',
+      subItems: [
+        { id: 'csr-verticals', title: 'Fund Raising Verticals', route: '/admin/csr-fundraising-verticals' },
+        { id: 'csr-details', title: 'CSR Details', route: '/admin/csr-details' },
+      ],
+    },
     { id: 'reach-out', title: 'Reach Out', icon: 'paper-plane-outline', route: '/contact-us' },
     { id: 'transcript', title: 'Transcript', icon: 'document-text-outline', route: '/contact-us' },
     { id: 'guest-house', title: 'Book the Guest House', icon: 'business-outline', route: '/contact-us' },
