@@ -64,7 +64,7 @@ export default function AdminCSRFundraisingVerticalsScreen() {
     setEditingItem(null);
     setFormTitle('');
     setFormStatus('Active');
-    setFormImage(require('../../assets/images/campus_orchards.jpg'));
+    setFormImage(require('../../../assets/images/campus_orchards.jpg'));
     setFormIsBadge(false);
     setFormBadgeText('');
     setModalVisible(true);
@@ -111,7 +111,7 @@ export default function AdminCSRFundraisingVerticalsScreen() {
         slug: formTitle.trim().replace(/\s+/g, '-'),
         title: formTitle.trim(),
         status: formStatus,
-        image: formImage || require('../../assets/images/campus_orchards.jpg'),
+        image: formImage || require('../../../assets/images/campus_orchards.jpg'),
         isBadge: formIsBadge,
         badgeText: formBadgeText || formTitle.trim(),
         description: 'New CSR fundraising domain supporting VCSG UUHF mission.',
@@ -152,7 +152,7 @@ export default function AdminCSRFundraisingVerticalsScreen() {
           text: 'Standard Photo Banner',
           onPress: () => {
             setFormIsBadge(false);
-            setFormImage(require('../../assets/images/campus_ranichauri.jpg'));
+            setFormImage(require('../../../assets/images/campus_ranichauri.jpg'));
           },
         },
         {

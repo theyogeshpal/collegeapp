@@ -359,7 +359,7 @@ export default function AdminCSRDetailsScreen() {
             </View>
             <View style={styles.landscapeBannerWrap}>
               <Image
-                source={require('../../assets/images/campus_orchards.jpg')}
+                source={require('../../../assets/images/campus_orchards.jpg')}
                 style={styles.landscapeBannerImg}
                 resizeMode="cover"
               />
