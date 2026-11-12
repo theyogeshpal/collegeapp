@@ -196,6 +196,12 @@ export default function ProfileScreen() {
       return;
     }
 
+    // Direct routing for Be a Mentor
+    if (item.id === 'mentor') {
+      router.push('/admin/mentor-approved');
+      return;
+    }
+
     // Direct routing for Share Opportunities
     if (item.id === 'opportunities') {
       let targetCat = 'Placement';

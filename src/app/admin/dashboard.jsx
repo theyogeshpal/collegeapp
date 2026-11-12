@@ -217,6 +217,26 @@ export default function AdminDashboardScreen() {
                 <Ionicons name="chevron-forward" size={13} color="#059669" />
               </View>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.pendingItemRow}
+              onPress={() => router.push('/admin/mentor-pending')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.pendingItemLeft}>
+                <View style={[styles.pendingDot, { backgroundColor: '#8B5CF6' }]} />
+                <View>
+                  <Text style={styles.pendingItemTitle}>Be a Mentor</Text>
+                  <Text style={styles.pendingItemSub}>Alumni mentorship applications</Text>
+                </View>
+              </View>
+              <View style={[styles.pendingBadgePill, { backgroundColor: '#F3E8FF' }]}>
+                <Text style={[styles.pendingBadgeText, { color: '#7C3AED' }]}>
+                  Review
+                </Text>
+                <Ionicons name="chevron-forward" size={13} color="#7C3AED" />
+              </View>
+            </TouchableOpacity>
           </View>
         </View>
 

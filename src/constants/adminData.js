@@ -51,6 +51,16 @@ export const ADMIN_SIDEBAR_NAV = {
         { id: 'csr-details', title: 'CSR Details', route: '/admin/csr-details' },
       ],
     },
+    {
+      id: 'be-a-mentor',
+      title: 'Be a Mentor',
+      icon: 'calendar-outline',
+      subItems: [
+        { id: 'mentor-pending', title: 'Pending', route: '/admin/mentor-pending' },
+        { id: 'mentor-approved', title: 'Approved', route: '/admin/mentor-approved' },
+        { id: 'mentor-rejected', title: 'Rejected', route: '/admin/mentor-rejected' },
+      ],
+    },
     { id: 'reach-out', title: 'Reach Out', icon: 'paper-plane-outline', route: '/contact-us' },
     { id: 'transcript', title: 'Transcript', icon: 'document-text-outline', route: '/contact-us' },
     { id: 'guest-house', title: 'Book the Guest House', icon: 'business-outline', route: '/contact-us' },

@@ -10,6 +10,7 @@ import {
   Platform,
   StatusBar,
   Dimensions,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -350,9 +351,27 @@ export default function AdminCSRDetailsScreen() {
               </View>
             </View>
           </View>
+          {/* SECTION 4: HERO BANNER IMAGE (1:1 with Screenshots 1 & 2) */}
+          <View style={styles.bannerImageSection}>
+            <View style={styles.subModeHeader}>
+              <Ionicons name="image-outline" size={16} color="#0B3B82" />
+              <Text style={styles.subModeTitle}>CSR Institutional Hero Banner</Text>
+            </View>
+            <View style={styles.landscapeBannerWrap}>
+              <Image
+                source={require('../../assets/images/campus_orchards.jpg')}
+                style={styles.landscapeBannerImg}
+                resizeMode="cover"
+              />
+              <View style={styles.bannerOverlayBadge}>
+                <Ionicons name="camera-outline" size={14} color="#FFFFFF" />
+                <Text style={styles.bannerOverlayText}>Change Image Banner</Text>
+              </View>
+            </View>
+          </View>
         </View>
 
-        {/* BOTTOM ACTION BUTTONS */}
+        {/* BOTTOM ACTION BUTTONS: Update Button in Lime Green (Screenshots 1 & 2) */}
         <View style={styles.bottomActionsRow}>
           <TouchableOpacity
             style={styles.resetBtn}
@@ -364,13 +383,12 @@ export default function AdminCSRDetailsScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.saveBtn}
+            style={styles.updateSubmitBtn}
             onPress={handleSave}
             disabled={saving}
             activeOpacity={0.85}
           >
-            <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
-            <Text style={styles.saveBtnText}>{saving ? 'Saving...' : 'Save CSR Details'}</Text>
+            <Text style={styles.updateSubmitBtnText}>{saving ? 'Updating...' : 'Update'}</Text>
           </TouchableOpacity>
         </View>
 
@@ -578,24 +596,56 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#475569',
   },
-  saveBtn: {
-    flex: 2,
+  bannerImageSection: {
+    marginTop: 12,
+  },
+  landscapeBannerWrap: {
+    width: '100%',
+    height: 180,
+    borderRadius: 12,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#071D3F',
+  },
+  landscapeBannerImg: {
+    width: '100%',
+    height: '100%',
+  },
+  bannerOverlayBadge: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    backgroundColor: 'rgba(7, 29, 63, 0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0B3B82',
-    paddingVertical: 13,
-    borderRadius: 10,
-    gap: 8,
-    shadowColor: '#0B3B82',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
-    elevation: 3,
+    gap: 6,
   },
-  saveBtnText: {
+  bannerOverlayText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  updateSubmitBtn: {
+    backgroundColor: '#A3E635', // Lime/Green matching Screenshot 1 & 2
+    paddingHorizontal: 32,
+    paddingVertical: 13,
+    borderRadius: 8,
+    shadowColor: '#84CC16',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  updateSubmitBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: '#071D3F',
   },
 });
