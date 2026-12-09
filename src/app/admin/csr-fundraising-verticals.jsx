@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,11 +12,13 @@ import {
   StatusBar,
   Dimensions,
   Modal,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { INITIAL_CSR_VERTICALS } from '../../constants/csrData';
+import { adminDashboardApi } from '../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -29,137 +31,180 @@ export default function AdminCSRFundraisingVerticalsScreen() {
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [verticals, setVerticals] = useState(INITIAL_CSR_VERTICALS);
+  const [verticals, setVerticals] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [entriesPerPage, setEntriesPerPage] = useState(25);
+  const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
 
-  // Modal states for Add / Edit
   const [modalVisible, setModalVisible] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
+  const [currentEditingId, setCurrentEditingId] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Form Fields
   const [formTitle, setFormTitle] = useState('');
+  const [formDescription, setFormDescription] = useState('');
   const [formStatus, setFormStatus] = useState('Active');
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [formImage, setFormImage] = useState(null);
   const [formIsBadge, setFormIsBadge] = useState(false);
   const [formBadgeText, setFormBadgeText] = useState('');
 
-  // Search filter
+  const loadVerticals = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await adminDashboardApi.getCSRVerticals();
+      if (res && res.data) {
+        setVerticals(Array.isArray(res.data) ? res.data : []);
+      } else {
+        setVerticals([]);
+      }
+    } catch (err) {
+      console.warn('[CSRVerticals] Fetch error:', err);
+      setVerticals([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadVerticals();
+  }, [loadVerticals]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadVerticals();
+  }, [loadVerticals]);
+
   const filteredList = useMemo(() => {
     if (!searchQuery.trim()) return verticals;
     const q = searchQuery.toLowerCase().trim();
     return verticals.filter(
-      (v) =>
-        v.title.toLowerCase().includes(q) ||
-        v.status.toLowerCase().includes(q) ||
-        (v.description && v.description.toLowerCase().includes(q))
+      (item) =>
+        (item.title && item.title.toLowerCase().includes(q)) ||
+        (item.description && item.description.toLowerCase().includes(q)) ||
+        (item.status && item.status.toLowerCase().includes(q))
     );
   }, [verticals, searchQuery]);
 
-  // Open Add Modal
+  // Open Modal for Add
   const handleOpenAddModal = () => {
     setIsEditMode(false);
-    setEditingItem(null);
+    setCurrentEditingId(null);
     setFormTitle('');
+    setFormDescription('');
     setFormStatus('Active');
-    setFormImage(require('../../../assets/images/campus_orchards.jpg'));
+    setFormImage(null);
     setFormIsBadge(false);
     setFormBadgeText('');
+    setShowStatusDropdown(false);
     setModalVisible(true);
   };
 
-  // Open Edit Modal (1:1 with Screenshot 5 "Update New")
+  // Open Modal for Edit
   const handleOpenEditModal = (item) => {
     setIsEditMode(true);
-    setEditingItem(item);
-    setFormTitle(item.title);
-    setFormStatus(item.status);
-    setFormImage(item.image);
+    setCurrentEditingId(item.id);
+    setFormTitle(item.title || '');
+    setFormDescription(item.description || '');
+    setFormStatus(item.status || 'Active');
+    setFormImage(item.image || null);
     setFormIsBadge(!!item.isBadge);
-    setFormBadgeText(item.badgeText || item.title);
+    setFormBadgeText(item.badgeText || '');
+    setShowStatusDropdown(false);
     setModalVisible(true);
   };
 
-  // Save / Update Handler
-  const handleSaveModal = () => {
+  // Save (Add or Update)
+  const handleSaveModal = async () => {
     if (!formTitle.trim()) {
-      Alert.alert('Validation Error', 'Please enter a title for the CSR vertical.');
+      Alert.alert('Required Field', 'Please provide a title for the vertical.');
       return;
     }
 
-    if (isEditMode && editingItem) {
-      setVerticals((prev) =>
-        prev.map((v) =>
-          v.id === editingItem.id
-            ? {
-                ...v,
-                title: formTitle.trim(),
-                status: formStatus,
-                image: formImage,
-                isBadge: formIsBadge,
-                badgeText: formBadgeText || formTitle.trim(),
-              }
-            : v
-        )
-      );
-      Alert.alert('Updated', `Fund raising vertical "${formTitle}" updated successfully.`);
-    } else {
-      const newItem = {
-        id: `vert-${Date.now()}`,
-        slug: formTitle.trim().replace(/\s+/g, '-'),
+    try {
+      setSubmitting(true);
+      const payload = {
         title: formTitle.trim(),
-        status: formStatus,
-        image: formImage || require('../../../assets/images/campus_orchards.jpg'),
-        isBadge: formIsBadge,
-        badgeText: formBadgeText || formTitle.trim(),
-        description: 'New CSR fundraising domain supporting VCSG UUHF mission.',
+        description: formDescription.trim(),
+        status: formStatus === 'Active' ? 1 : 0,
       };
-      setVerticals((prev) => [newItem, ...prev]);
-      Alert.alert('Created', `New vertical "${formTitle}" added successfully.`);
-    }
 
-    setModalVisible(false);
+      if (isEditMode) {
+        const res = await adminDashboardApi.updateCSRVertical(currentEditingId, payload);
+        if (res && res.success !== false) {
+          Alert.alert('Success', 'CSR Fund Raising Vertical updated.');
+          loadVerticals();
+          setModalVisible(false);
+        } else {
+          Alert.alert('Error', res?.message || 'Failed to update vertical.');
+        }
+      } else {
+        const res = await adminDashboardApi.storeCSRVertical(payload);
+        if (res && res.success !== false) {
+          Alert.alert('Success', 'New CSR Fund Raising Vertical created.');
+          loadVerticals();
+          setModalVisible(false);
+        } else {
+          Alert.alert('Error', res?.message || 'Failed to create vertical.');
+        }
+      }
+    } catch (err) {
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Operation failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  // Delete Handler
+  // Delete Action
   const handleDelete = (item) => {
     Alert.alert(
       'Delete Vertical',
-      `Are you sure you want to delete the CSR vertical "${item.title}"?`,
+      `Are you sure you want to delete "${item.title}"?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
-            setVerticals((prev) => prev.filter((v) => v.id !== item.id));
-            Alert.alert('Deleted', 'Vertical removed successfully.');
+          onPress: async () => {
+            try {
+              const res = await adminDashboardApi.deleteCSRVertical(item.id);
+              if (res && res.success !== false) {
+                Alert.alert('Deleted', 'Fundraising vertical deleted.');
+                loadVerticals();
+              } else {
+                Alert.alert('Error', res?.message || 'Failed to delete vertical.');
+              }
+            } catch (err) {
+              Alert.alert('Error', err?.response?.data?.message || 'Failed to delete.');
+            }
           },
         },
       ]
     );
   };
 
-  // Toggle image / sample picker
   const handleChooseImage = () => {
     Alert.alert(
-      'Upload Vertical Visual',
-      'Select a presentation style for this vertical:',
+      'Select Image Source',
+      'Choose image type for this CSR vertical:',
       [
         {
-          text: 'Standard Photo Banner',
+          text: 'Campus Photo Banner',
           onPress: () => {
             setFormIsBadge(false);
-            setFormImage(require('../../../assets/images/campus_ranichauri.jpg'));
+            setFormImage(require('../../../assets/images/campus_orchards.jpg'));
           },
         },
         {
-          text: 'Green Graphic Badge (Student Grants style)',
+          text: 'Academic Endowment Badge',
           onPress: () => {
             setFormIsBadge(true);
-            setFormBadgeText(formTitle || 'Student Grants >>');
+            setFormBadgeText(formTitle || 'Student Grants »');
           },
         },
         { text: 'Cancel', style: 'cancel' },
@@ -168,75 +213,73 @@ export default function AdminCSRFundraisingVerticalsScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent={false} />
+    <View style={styles.screen}>
+      <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top Academic Header */}
-      <View style={[styles.topHeader, { paddingTop: topInset + 6 }]}>
-        <View style={styles.topHeaderContent}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => router.back()}
-            activeOpacity={0.8}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-          </TouchableOpacity>
+      
+      <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/admin');
+            }
+          }}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+        </TouchableOpacity>
 
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerUniTitle}>VCSG UUHF BHARSAR</Text>
-            <Text style={styles.headerPageTitle}>Fund Raising Verticals</Text>
-          </View>
-
-          <View style={styles.adminBadge}>
-            <Ionicons name="shield-checkmark" size={13} color="#C89933" />
-            <Text style={styles.adminBadgeText}>ADMIN</Text>
-          </View>
+        <View style={styles.topBarCenter}>
+          <Text style={styles.topBarTitle}>VCSG UUHF</Text>
+          <Text style={styles.topBarSubtitle}>CSR FUND RAISING VERTICALS</Text>
         </View>
+
+        <TouchableOpacity
+          style={styles.topBarBadge}
+          onPress={() => router.replace('/admin')}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="shield-checkmark" size={13} color="#C89933" />
+          <Text style={styles.topBarBadgeText}>ADMIN</Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView
-        style={styles.scrollBody}
-        contentContainerStyle={styles.scrollContent}
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0B3B82']} />
+        }
       >
-        {/* Breadcrumb & Sub-header with "+ Add New" button matching Screenshot 4 */}
-        <View style={styles.subHeaderBanner}>
-          <View style={styles.breadcrumbRow}>
-            <Ionicons name="home-outline" size={13} color="#64748B" />
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbMuted}>Dashboard</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbMuted}>CSR</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbActive}>Fund Raising Verticals</Text>
+        
+        <View style={styles.pageHeaderRow}>
+          <View>
+            <Text style={styles.pageTitle}>Fund Raising Verticals</Text>
+            <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/admin/csr_images/index</Text>
           </View>
 
-          <View style={styles.titleActionRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.pageTitle}>Fund Raising Verticals</Text>
-              <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/admin/csr_images/index</Text>
-            </View>
-
-            {/* "+ Add New" Button in Lime Green (Screenshot 4) */}
-            <TouchableOpacity
-              style={styles.addNewBtn}
-              onPress={handleOpenAddModal}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="add" size={18} color="#071D3F" />
-              <Text style={styles.addNewBtnText}>Add New</Text>
-            </TouchableOpacity>
-          </View>
+          
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={handleOpenAddModal}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="add" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+            <Text style={styles.headerActionBtnText}>Add New</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Main Card Container */}
-        <View style={styles.tableCardContainer}>
-          {/* Controls Bar: Search + Show Entries + View Toggle */}
-          <View style={styles.controlsBar}>
-            {/* Search Input matching Screenshot 4 */}
+        
+        <View style={styles.cardContainer}>
+          
+          <View style={styles.controlsRow}>
+            
             <View style={styles.searchBox}>
-              <Ionicons name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+              <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search..."
@@ -245,62 +288,37 @@ export default function AdminCSRFundraisingVerticalsScreen() {
                 onChangeText={setSearchQuery}
               />
               {searchQuery.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity onPress={() => setSearchQuery('')}>
                   <Ionicons name="close-circle" size={16} color="#94A3B8" />
                 </TouchableOpacity>
               )}
             </View>
 
-            {/* Entries Dropdown & View Mode Switcher */}
-            <View style={styles.rightControlsRow}>
-              <View style={styles.entriesPickerWrap}>
-                <Text style={styles.entriesLabel}>Show</Text>
-                <TouchableOpacity
-                  style={styles.entriesSelector}
-                  onPress={() => setShowEntriesDropdown(!showEntriesDropdown)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.entriesVal}>{entriesPerPage}</Text>
-                  <Ionicons name="chevron-down" size={12} color="#475569" style={{ marginLeft: 4 }} />
-                </TouchableOpacity>
-                <Text style={styles.entriesLabel}>entries</Text>
-              </View>
-
-              {/* View Toggle */}
-              <View style={styles.viewToggleWrap}>
-                <TouchableOpacity
-                  style={[styles.toggleBtn, viewMode === 'cards' && styles.toggleBtnActive]}
-                  onPress={() => setViewMode('cards')}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons
-                    name="grid-outline"
-                    size={14}
-                    color={viewMode === 'cards' ? '#FFFFFF' : '#475569'}
-                  />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.toggleBtn, viewMode === 'table' && styles.toggleBtnActive]}
-                  onPress={() => setViewMode('table')}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons
-                    name="list-outline"
-                    size={15}
-                    color={viewMode === 'table' ? '#FFFFFF' : '#475569'}
-                  />
-                </TouchableOpacity>
-              </View>
+            
+            <View style={styles.entriesWrapper}>
+              <Text style={styles.entriesLabel}>Show</Text>
+              <TouchableOpacity
+                style={styles.entriesSelector}
+                onPress={() => setShowEntriesDropdown(!showEntriesDropdown)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.entriesValue}>{entriesPerPage}</Text>
+                <Ionicons name="chevron-down" size={14} color="#64748B" />
+              </TouchableOpacity>
+              <Text style={styles.entriesLabel}>entries</Text>
             </View>
           </View>
 
-          {/* Entries dropdown */}
+          
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
                 <TouchableOpacity
                   key={num}
-                  style={[styles.entriesOption, entriesPerPage === num && styles.entriesOptionActive]}
+                  style={[
+                    styles.entriesOption,
+                    entriesPerPage === num && styles.entriesOptionActive,
+                  ]}
                   onPress={() => {
                     setEntriesPerPage(num);
                     setShowEntriesDropdown(false);
@@ -314,198 +332,261 @@ export default function AdminCSRFundraisingVerticalsScreen() {
                   >
                     {num} entries
                   </Text>
-                  {entriesPerPage === num && <Ionicons name="checkmark" size={14} color="#0B3B82" />}
                 </TouchableOpacity>
               ))}
             </View>
           )}
 
-          {/* Results Counter */}
-          <View style={styles.resultsHeaderRow}>
-            <Text style={styles.resultsCountText}>
-              Showing 1 to {Math.min(filteredList.length, entriesPerPage)} of {filteredList.length} entries
-            </Text>
-            {searchQuery.trim().length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearSearchPill}>
-                <Text style={styles.clearSearchPillText}>Clear Filter</Text>
-              </TouchableOpacity>
-            )}
+          
+          <View style={styles.viewToggleContainer}>
+            <TouchableOpacity
+              style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
+              onPress={() => setViewMode('cards')}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="apps-outline"
+                size={14}
+                color={viewMode === 'cards' ? '#0B3B82' : '#64748B'}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                style={[
+                  styles.viewToggleText,
+                  viewMode === 'cards' && styles.viewToggleTextActive,
+                ]}
+              >
+                Card View
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.viewToggleBtn, viewMode === 'table' && styles.viewToggleBtnActive]}
+              onPress={() => setViewMode('table')}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="grid-outline"
+                size={14}
+                color={viewMode === 'table' ? '#0B3B82' : '#64748B'}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                style={[
+                  styles.viewToggleText,
+                  viewMode === 'table' && styles.viewToggleTextActive,
+                ]}
+              >
+                Table View
+              </Text>
+            </TouchableOpacity>
           </View>
 
-          {/* VIEW MODE A: TABLE VIEW (1:1 with Screenshot 4) */}
-          {viewMode === 'table' ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} style={styles.tableScrollHorizontal}>
-              <View style={styles.tableContainer}>
-                {/* Header Row: Image | Title | Status | Action */}
-                <View style={styles.tableHeaderRow}>
-                  <Text style={[styles.thCell, { width: 140 }]}>Image</Text>
-                  <Text style={[styles.thCell, { width: 220 }]}>Title</Text>
-                  <Text style={[styles.thCell, { width: 120 }]}>Status</Text>
-                  <Text style={[styles.thCell, { width: 120, textAlign: 'center' }]}>Action</Text>
+          
+          {viewMode === 'cards' ? (
+            <View style={styles.cardsListContainer}>
+              {filteredList.length === 0 ? (
+                <View style={styles.emptyCardState}>
+                  <Ionicons name="folder-open-outline" size={42} color="#CBD5E1" style={{ marginBottom: 8 }} />
+                  <Text style={styles.emptyCardTitle}>No Verticals Found</Text>
+                  <Text style={styles.emptyCardSubtitle}>No data available in table</Text>
                 </View>
-
-                {/* Rows matching Screenshot 4 */}
-                {filteredList.slice(0, entriesPerPage).map((item, index) => (
-                  <View
-                    key={item.id}
-                    style={[styles.tableDataRow, index % 2 === 1 && styles.tableDataRowAlt]}
-                  >
-                    {/* Image Column */}
-                    <View style={[styles.tdCellWrap, { width: 140 }]}>
+              ) : (
+                filteredList.slice(0, entriesPerPage).map((item) => (
+                  <View key={item.id} style={styles.verticalItemCard}>
+                    
+                    <View style={styles.cardHeaderRow}>
                       {item.isBadge ? (
-                        <View style={styles.badgeThumbnail}>
-                          <Ionicons name="school" size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
-                          <Text style={styles.badgeThumbText} numberOfLines={1}>
-                            Student Grants »
-                          </Text>
+                        <View style={styles.cardBadgeThumb}>
+                          <Ionicons name="school" size={18} color="#FFFFFF" />
+                          <Text style={styles.cardBadgeThumbText} numberOfLines={1}>Grants</Text>
                         </View>
                       ) : (
-                        <Image source={item.image} style={styles.verticalThumbImage} resizeMode="cover" />
+                        <Image source={item.image} style={styles.cardThumbImg} resizeMode="cover" />
                       )}
-                    </View>
 
-                    {/* Title Column */}
-                    <View style={[styles.tdCellWrap, { width: 220 }]}>
-                      <Text style={styles.verticalTitleText}>{item.title}</Text>
-                    </View>
-
-                    {/* Status Column */}
-                    <View style={[styles.tdCellWrap, { width: 120 }]}>
-                      <View
-                        style={[
-                          styles.statusBadge,
-                          item.status === 'Active' ? styles.statusBadgeActive : styles.statusBadgeInactive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.statusBadgeText,
-                            item.status === 'Active'
-                              ? styles.statusBadgeTextActive
-                              : styles.statusBadgeTextInactive,
-                          ]}
-                        >
-                          {item.status}
-                        </Text>
+                      <View style={{ flex: 1, paddingLeft: 12 }}>
+                        <Text style={styles.cardItemTitle}>{item.title}</Text>
+                        <View style={styles.cardStatusRow}>
+                          <View
+                            style={[
+                              styles.statusBadge,
+                              item.status === 'Active' ? styles.statusBadgeActive : styles.statusBadgeInactive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.statusBadgeText,
+                                item.status === 'Active' ? styles.statusBadgeTextActive : styles.statusBadgeTextInactive,
+                              ]}
+                            >
+                              {item.status}
+                            </Text>
+                          </View>
+                          {item.createdDate ? (
+                            <Text style={styles.cardDateText}>{item.createdDate}</Text>
+                          ) : null}
+                        </View>
                       </View>
                     </View>
 
-                    {/* Action Column: Edit & Delete (Screenshot 4) */}
-                    <View style={[styles.tdCellWrap, { width: 120, justifyContent: 'center', flexDirection: 'row', gap: 8 }]}>
-                      <TouchableOpacity
-                        style={styles.editActionBtn}
-                        onPress={() => handleOpenEditModal(item)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      >
-                        <Ionicons name="create-outline" size={16} color="#475569" />
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.deleteActionBtn}
-                        onPress={() => handleDelete(item)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      >
-                        <Ionicons name="trash-outline" size={16} color="#DC2626" />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
-          ) : (
-            /* VIEW MODE B: CARDS VIEW (Mobile Responsive) */
-            <View style={styles.cardsGrid}>
-              {filteredList.slice(0, entriesPerPage).map((item) => (
-                <View key={item.id} style={styles.verticalCard}>
-                  {/* Visual Header */}
-                  <View style={styles.cardVisualWrap}>
-                    {item.isBadge ? (
-                      <View style={styles.cardGreenBadgeHeader}>
-                        <Ionicons name="school" size={26} color="#FFFFFF" />
-                        <Text style={styles.cardGreenBadgeText}>Student Grants »</Text>
-                        <Text style={styles.cardGreenBadgeSub}>Official University Endowment</Text>
-                      </View>
-                    ) : (
-                      <Image source={item.image} style={styles.cardCoverPhoto} resizeMode="cover" />
-                    )}
-
-                    {/* Status Pill on top-right */}
-                    <View
-                      style={[
-                        styles.cardFloatingStatus,
-                        item.status === 'Active' ? styles.statusBadgeActive : styles.statusBadgeInactive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusBadgeText,
-                          item.status === 'Active'
-                            ? styles.statusBadgeTextActive
-                            : styles.statusBadgeTextInactive,
-                        ]}
-                      >
-                        {item.status}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Card Content */}
-                  <View style={styles.cardBody}>
-                    <Text style={styles.cardTitle}>{item.title}</Text>
-                    {item.description && (
-                      <Text style={styles.cardDesc} numberOfLines={2}>
+                    {item.description ? (
+                      <Text style={styles.cardItemDesc} numberOfLines={2}>
                         {item.description}
                       </Text>
-                    )}
+                    ) : null}
 
-                    {/* Action Row */}
-                    <View style={styles.cardActionsRow}>
+                    <View style={styles.cardDivider} />
+
+                    
+                    <View style={styles.cardActionRow}>
                       <TouchableOpacity
-                        style={styles.cardEditBtn}
+                        style={styles.cardActionPillBtn}
                         onPress={() => handleOpenEditModal(item)}
                         activeOpacity={0.8}
                       >
-                        <Ionicons name="create-outline" size={15} color="#0B3B82" />
-                        <Text style={styles.cardEditBtnText}>Edit Vertical</Text>
+                        <Ionicons name="create-outline" size={15} color="#0B3B82" style={{ marginRight: 4 }} />
+                        <Text style={styles.cardActionPillText}>Edit</Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
-                        style={styles.cardDeleteBtn}
+                        style={[styles.cardActionPillBtn, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
                         onPress={() => handleDelete(item)}
                         activeOpacity={0.8}
                       >
-                        <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                        <Ionicons name="trash-outline" size={15} color="#DC2626" style={{ marginRight: 4 }} />
+                        <Text style={[styles.cardActionPillText, { color: '#DC2626' }]}>Delete</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
-                </View>
-              ))}
+                ))
+              )}
             </View>
+          ) : (
+            <>
+              
+              <View style={styles.scrollHintBadge}>
+                <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
+                <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
+              </View>
+
+              
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={true}
+                persistentScrollbar={true}
+                contentContainerStyle={styles.horizontalTableScroll}
+              >
+                <View style={styles.tableInnerWrapper}>
+                  
+                  <View style={styles.tableHeaderRow}>
+                    <Text style={[styles.tableHeaderCell, { width: 120 }]}>Image</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 240 }]}>Title</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 110 }]}>Status</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 110, textAlign: 'center' }]}>Action</Text>
+                  </View>
+
+                  
+                  {filteredList.length === 0 ? (
+                    <View style={styles.emptyTableStateRow}>
+                      <Text style={styles.emptyTableText}>No data available in table</Text>
+                    </View>
+                  ) : (
+                    filteredList.slice(0, entriesPerPage).map((item, index) => (
+                      <View
+                        key={item.id}
+                        style={[
+                          styles.tableDataRow,
+                          index % 2 === 1 && styles.tableDataRowEven,
+                        ]}
+                      >
+                        
+                        <View style={[styles.tableDataCell, { width: 120 }]}>
+                          {item.isBadge ? (
+                            <View style={styles.tableBadgeThumb}>
+                              <Ionicons name="school" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
+                              <Text style={styles.tableBadgeThumbText}>Grants »</Text>
+                            </View>
+                          ) : (
+                            <Image source={item.image} style={styles.tableThumbImg} resizeMode="cover" />
+                          )}
+                        </View>
+
+                        
+                        <View style={[styles.tableDataCell, { width: 240 }]}>
+                          <Text style={styles.tableTitleText} numberOfLines={2}>
+                            {item.title}
+                          </Text>
+                        </View>
+
+                        
+                        <View style={[styles.tableDataCell, { width: 110 }]}>
+                          <View
+                            style={[
+                              styles.statusBadge,
+                              item.status === 'Active' ? styles.statusBadgeActive : styles.statusBadgeInactive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.statusBadgeText,
+                                item.status === 'Active' ? styles.statusBadgeTextActive : styles.statusBadgeTextInactive,
+                              ]}
+                            >
+                              {item.status}
+                            </Text>
+                          </View>
+                        </View>
+
+                        
+                        <View style={[styles.tableDataCell, { width: 110, flexDirection: 'row', justifyContent: 'center', gap: 8 }]}>
+                          <TouchableOpacity
+                            style={styles.tableActionIconBtn}
+                            onPress={() => handleOpenEditModal(item)}
+                            activeOpacity={0.8}
+                          >
+                            <Ionicons name="create-outline" size={16} color="#0B3B82" />
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={[styles.tableActionIconBtn, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
+                            onPress={() => handleDelete(item)}
+                            activeOpacity={0.8}
+                          >
+                            <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </View>
+              </ScrollView>
+            </>
           )}
 
-          {/* Footer Pagination match with Screenshot 4 */}
-          <View style={styles.paginationFooter}>
-            <Text style={styles.paginationInfo}>
-              Showing 1 to {Math.min(filteredList.length, entriesPerPage)} of {filteredList.length} entries
+          
+          <View style={styles.tableFooterRow}>
+            <Text style={styles.showingEntriesText}>
+              Showing {filteredList.length === 0 ? 0 : 1} to {Math.min(filteredList.length, entriesPerPage)} of{' '}
+              {filteredList.length} entries
             </Text>
-            <View style={styles.paginationButtons}>
-              <TouchableOpacity style={styles.pageArrowBtn} disabled={true}>
-                <Ionicons name="chevron-back" size={14} color="#94A3B8" />
+
+            <View style={styles.paginationRow}>
+              <TouchableOpacity style={styles.pageBtn} disabled={true}>
+                <Text style={styles.pageBtnText}>«</Text>
               </TouchableOpacity>
-              <View style={styles.activePageNum}>
-                <Text style={styles.activePageNumText}>1</Text>
+              <View style={styles.pageNumberBtnActive}>
+                <Text style={styles.pageNumberTextActive}>1</Text>
               </View>
-              <TouchableOpacity style={styles.pageArrowBtn} disabled={true}>
-                <Ionicons name="chevron-forward" size={14} color="#94A3B8" />
+              <TouchableOpacity style={styles.pageBtn} disabled={true}>
+                <Text style={styles.pageBtnText}>»</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
-
-        <View style={{ height: 40 }} />
       </ScrollView>
 
-      {/* POPUP MODAL: 1:1 MATCH WITH SCREENSHOT 5 ("Update New" / "Add New") */}
+      
       <Modal
         visible={modalVisible}
         transparent={true}
@@ -514,10 +595,10 @@ export default function AdminCSRFundraisingVerticalsScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            {/* Modal Header */}
+            
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitleText}>
-                {isEditMode ? 'Update New' : 'Add New'}
+                {isEditMode ? 'Update Vertical' : 'Add New Vertical'}
               </Text>
               <TouchableOpacity
                 style={styles.modalCloseCircle}
@@ -528,9 +609,9 @@ export default function AdminCSRFundraisingVerticalsScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Modal Body */}
+            
             <ScrollView style={styles.modalFormScroll} showsVerticalScrollIndicator={false}>
-              {/* Field 1: Title * */}
+              
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>
                   Title <Text style={styles.requiredStar}>*</Text>
@@ -544,7 +625,7 @@ export default function AdminCSRFundraisingVerticalsScreen() {
                 />
               </View>
 
-              {/* Field 2: Status * (Dropdown Selector) */}
+              
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>
                   Status <Text style={styles.requiredStar}>*</Text>
@@ -563,7 +644,7 @@ export default function AdminCSRFundraisingVerticalsScreen() {
                 </TouchableOpacity>
 
                 {showStatusDropdown && (
-                  <View style={styles.statusDropdownOptions}>
+                  <ScrollView style={[styles.statusDropdownOptions, { maxHeight: 180 }]} nestedScrollEnabled={true} showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled">
                     {['Active', 'Inactive'].map((st) => (
                       <TouchableOpacity
                         key={st}
@@ -589,14 +670,14 @@ export default function AdminCSRFundraisingVerticalsScreen() {
                         )}
                       </TouchableOpacity>
                     ))}
-                  </View>
+                  </ScrollView>
                 )}
               </View>
 
-              {/* Field 3: Upload Image (jpg,jpeg,png) * */}
+              
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>
-                  Upload Image (jpg,jpeg,png) <Text style={styles.requiredStar}>*</Text>
+                  Vertical Image / Banner <Text style={styles.requiredStar}>*</Text>
                 </Text>
 
                 <TouchableOpacity
@@ -605,9 +686,9 @@ export default function AdminCSRFundraisingVerticalsScreen() {
                   activeOpacity={0.85}
                 >
                   {formIsBadge ? (
-                    <View style={styles.modalGreenBadgePreview}>
-                      <Ionicons name="school" size={28} color="#FFFFFF" style={{ marginBottom: 4 }} />
-                      <Text style={styles.modalGreenBadgeText}>
+                    <View style={styles.modalBadgePreview}>
+                      <Ionicons name="school" size={26} color="#FFFFFF" style={{ marginBottom: 4 }} />
+                      <Text style={styles.modalBadgeText}>
                         {formBadgeText || 'Student Grants »'}
                       </Text>
                     </View>
@@ -628,7 +709,7 @@ export default function AdminCSRFundraisingVerticalsScreen() {
               </View>
             </ScrollView>
 
-            {/* Modal Bottom: Update Button in Lime Green (Screenshot 5) */}
+            
             <View style={styles.modalFooterRow}>
               <TouchableOpacity
                 style={styles.modalSubmitBtn}
@@ -636,7 +717,7 @@ export default function AdminCSRFundraisingVerticalsScreen() {
                 activeOpacity={0.85}
               >
                 <Text style={styles.modalSubmitBtnText}>
-                  {isEditMode ? 'Update' : 'Save'}
+                  {isEditMode ? 'Update Vertical' : 'Save Vertical'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -648,23 +729,20 @@ export default function AdminCSRFundraisingVerticalsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  topHeader: {
+  topBar: {
     backgroundColor: '#071D3F',
-    paddingBottom: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(200, 153, 51, 0.3)',
-  },
-  topHeaderContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(200, 153, 51, 0.25)',
   },
-  backBtn: {
+  backButton: {
     width: 38,
     height: 38,
     borderRadius: 19,
@@ -672,146 +750,126 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerCenter: {
+  topBarCenter: {
     flex: 1,
-    marginHorizontal: 12,
+    marginLeft: 12,
   },
-  headerUniTitle: {
-    fontSize: 11,
+  topBarTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+  },
+  topBarSubtitle: {
+    fontSize: 10,
+    fontWeight: '600',
     color: '#C89933',
-    fontWeight: '700',
     letterSpacing: 0.8,
   },
-  headerPageTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#FFFFFF',
+  topBarHomeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  adminBadge: {
+  topBarBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(200, 153, 51, 0.15)',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
     borderWidth: 1,
     borderColor: 'rgba(200, 153, 51, 0.4)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
     gap: 4,
   },
-  adminBadgeText: {
+  topBarBadgeText: {
     fontSize: 10,
     fontWeight: '800',
     color: '#C89933',
     letterSpacing: 0.5,
   },
-  scrollBody: {
+  scrollView: {
     flex: 1,
   },
   scrollContent: {
     padding: 16,
   },
-  subHeaderBanner: {
-    marginBottom: 16,
-  },
-  breadcrumbRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-    flexWrap: 'wrap',
-  },
-  breadcrumbSlash: {
-    marginHorizontal: 6,
-    color: '#94A3B8',
-    fontSize: 12,
-  },
-  breadcrumbMuted: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  breadcrumbActive: {
-    fontSize: 12,
-    color: '#0B3B82',
-    fontWeight: '600',
-  },
-  titleActionRow: {
+  pageHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    marginBottom: 16,
   },
   pageTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800',
-    color: '#071D3F',
+    color: '#0F172A',
+    letterSpacing: -0.3,
   },
   pageSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#64748B',
     marginTop: 2,
   },
-  // Lime Green "+ Add New" Button (Screenshot 4)
-  addNewBtn: {
+  headerActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#A3E635', // Vibrant lime green
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    backgroundColor: '#0B3B82',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 8,
-    gap: 4,
-    shadowColor: '#84CC16',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 2,
   },
-  addNewBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#071D3F',
+  headerActionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
-  tableCardContainer: {
+  cardContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 14,
     padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
   },
-  controlsBar: {
+  controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    marginBottom: 14,
     gap: 10,
-    marginBottom: 12,
   },
   searchBox: {
     flex: 1,
-    minWidth: 180,
-    height: 42,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 21,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
     color: '#0F172A',
+    paddingVertical: 0,
   },
-  rightControlsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  entriesPickerWrap: {
+  entriesWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -828,147 +886,171 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
     borderRadius: 6,
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 6,
+    gap: 4,
   },
-  entriesVal: {
+  entriesValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#071D3F',
+    color: '#0F172A',
   },
   entriesDropdownMenu: {
+    position: 'absolute',
+    right: 16,
+    top: 60,
     backgroundColor: '#FFFFFF',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 4,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
+    borderColor: '#CBD5E1',
+    zIndex: 999,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 5,
+      },
+    }),
   },
   entriesOption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   entriesOptionActive: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#EFF6FF',
   },
   entriesOptionText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#334155',
   },
   entriesOptionTextActive: {
     fontWeight: '700',
     color: '#0B3B82',
   },
-  viewToggleWrap: {
+  viewToggleContainer: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',
     borderRadius: 8,
-    padding: 2,
+    padding: 3,
+    marginBottom: 14,
   },
-  toggleBtn: {
-    paddingHorizontal: 9,
-    paddingVertical: 6,
+  viewToggleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
     borderRadius: 6,
   },
-  toggleBtnActive: {
-    backgroundColor: '#0B3B82',
+  viewToggleBtnActive: {
+    backgroundColor: '#FFFFFF',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.08,
+        shadowRadius: 2,
+      },
+      android: {
+        elevation: 1,
+      },
+    }),
   },
-  resultsHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  resultsCountText: {
+  viewToggleText: {
     fontSize: 12,
+    fontWeight: '600',
     color: '#64748B',
   },
-  clearSearchPill: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
+  viewToggleTextActive: {
+    color: '#0B3B82',
+    fontWeight: '700',
   },
-  clearSearchPillText: {
+  scrollHintBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EFF6FF',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  scrollHintText: {
     fontSize: 11,
     color: '#0B3B82',
     fontWeight: '600',
   },
-  // Table View
-  tableScrollHorizontal: {
-    marginBottom: 12,
+  cardsListContainer: {
+    gap: 12,
+    marginBottom: 14,
   },
-  tableContainer: {
-    minWidth: 600,
-  },
-  tableHeaderRow: {
-    flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
-  },
-  thCell: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#475569',
-    textTransform: 'uppercase',
-  },
-  tableDataRow: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-  },
-  tableDataRowAlt: {
-    backgroundColor: '#FAFCFF',
-  },
-  tdCellWrap: {
-    paddingRight: 8,
-  },
-  badgeThumbnail: {
-    width: 100,
-    height: 48,
-    backgroundColor: '#65A30D',
-    borderRadius: 6,
+  emptyCardState: {
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
-    paddingHorizontal: 6,
+    paddingVertical: 36,
   },
-  badgeThumbText: {
+  emptyCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#475569',
+    marginBottom: 4,
+  },
+  emptyCardSubtitle: {
+    fontSize: 12,
+    color: '#94A3B8',
+  },
+  verticalItemCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cardThumbImg: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+  },
+  cardBadgeThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    backgroundColor: '#0B3B82',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 4,
+  },
+  cardBadgeThumbText: {
     fontSize: 10,
     fontWeight: '800',
     color: '#FFFFFF',
+    marginTop: 2,
   },
-  verticalThumbImage: {
-    width: 90,
-    height: 48,
-    borderRadius: 6,
-  },
-  verticalTitleText: {
+  cardItemTitle: {
     fontSize: 14,
     fontWeight: '700',
     color: '#0F172A',
+    marginBottom: 4,
+  },
+  cardStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   statusBadge: {
-    alignSelf: 'flex-start',
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
   },
   statusBadgeActive: {
     backgroundColor: '#DCFCE7',
@@ -981,149 +1063,161 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   statusBadgeTextActive: {
-    color: '#166534',
+    color: '#15803D',
   },
   statusBadgeTextInactive: {
-    color: '#991B1B',
+    color: '#DC2626',
   },
-  editActionBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 6,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deleteActionBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 6,
-    backgroundColor: '#FEE2E2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Cards Grid
-  cardsGrid: {
-    gap: 14,
-  },
-  verticalCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  cardVisualWrap: {
-    height: 140,
-    backgroundColor: '#071D3F',
-    position: 'relative',
-  },
-  cardGreenBadgeHeader: {
-    flex: 1,
-    backgroundColor: '#65A30D',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  cardGreenBadgeText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    marginTop: 4,
-    letterSpacing: 0.5,
-  },
-  cardGreenBadgeSub: {
+  cardDateText: {
     fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 2,
-  },
-  cardCoverPhoto: {
-    width: '100%',
-    height: '100%',
-  },
-  cardFloatingStatus: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  cardBody: {
-    padding: 14,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#071D3F',
-    marginBottom: 4,
-  },
-  cardDesc: {
-    fontSize: 12,
     color: '#64748B',
+  },
+  cardItemDesc: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 8,
     lineHeight: 17,
-    marginBottom: 12,
   },
-  cardActionsRow: {
+  cardDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginVertical: 10,
+  },
+  cardActionRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  cardEditBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    paddingVertical: 8,
-    borderRadius: 8,
-    gap: 6,
-  },
-  cardEditBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0B3B82',
-  },
-  paginationFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
     gap: 8,
   },
-  paginationInfo: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  paginationButtons: {
+  cardActionPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
   },
-  pageArrowBtn: {
+  cardActionPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0B3B82',
+  },
+  horizontalTableScroll: {
+    paddingBottom: 6,
+  },
+  tableInnerWrapper: {
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    overflow: 'hidden',
+    minWidth: 580,
+  },
+  tableHeaderRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  tableHeaderCell: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  emptyTableStateRow: {
+    paddingVertical: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  emptyTableText: {
+    fontSize: 13,
+    color: '#64748B',
+  },
+  tableDataRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  tableDataRowEven: {
+    backgroundColor: '#FAFAFA',
+  },
+  tableDataCell: {
+    justifyContent: 'center',
+  },
+  tableThumbImg: {
+    width: 60,
+    height: 40,
+    borderRadius: 4,
+  },
+  tableBadgeThumb: {
+    width: 60,
+    height: 40,
+    borderRadius: 4,
+    backgroundColor: '#0B3B82',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    paddingHorizontal: 4,
+  },
+  tableBadgeThumbText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  tableTitleText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  tableActionIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  tableFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  showingEntriesText: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  paginationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  pageBtn: {
     width: 28,
     height: 28,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
   },
-  activePageNum: {
+  pageBtnText: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  pageNumberBtnActive: {
     width: 28,
     height: 28,
     borderRadius: 6,
@@ -1131,12 +1225,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  activePageNumText: {
+  pageNumberTextActive: {
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
   },
-  // Modal Popup Styles (1:1 with Screenshot 5)
+  // Modal Styles
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
@@ -1148,41 +1242,47 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 440,
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 14,
-    elevation: 8,
+    borderRadius: 14,
+    padding: 18,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 14,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   modalTitleText: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: '#071D3F',
   },
   modalCloseCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalFormScroll: {
-    maxHeight: 460,
+    maxHeight: 380,
   },
   formGroup: {
-    marginBottom: 16,
+    marginBottom: 14,
   },
   formLabel: {
     fontSize: 12,
@@ -1194,51 +1294,48 @@ const styles = StyleSheet.create({
     color: '#DC2626',
   },
   formInput: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 8,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
+    paddingVertical: 9,
+    fontSize: 13,
     color: '#0F172A',
   },
   formSelectTrigger: {
-    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
   },
   formSelectVal: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#0F172A',
   },
   statusDropdownOptions: {
-    marginTop: 6,
+    marginTop: 4,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
     borderRadius: 8,
-    padding: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
+    overflow: 'hidden',
+    maxHeight: 180,
   },
   statusOptionItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   statusOptionItemActive: {
     backgroundColor: '#EFF6FF',
@@ -1251,30 +1348,27 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0B3B82',
   },
-  // Upload preview area (Screenshot 5)
   imageUploadPreviewBox: {
-    width: '100%',
-    height: 150,
-    borderRadius: 10,
+    height: 120,
+    borderRadius: 8,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#94A3B8',
+    borderColor: '#CBD5E1',
     borderStyle: 'dashed',
     position: 'relative',
     backgroundColor: '#F8FAFC',
   },
-  modalGreenBadgePreview: {
+  modalBadgePreview: {
     flex: 1,
-    backgroundColor: '#65A30D',
+    backgroundColor: '#0B3B82',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
+    padding: 12,
   },
-  modalGreenBadgeText: {
-    fontSize: 20,
-    fontWeight: '900',
+  modalBadgeText: {
+    fontSize: 16,
+    fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: 0.5,
   },
   modalPhotoPreview: {
     width: '100%',
@@ -1288,16 +1382,16 @@ const styles = StyleSheet.create({
   modalUploadPlaceholderText: {
     fontSize: 12,
     color: '#64748B',
-    marginTop: 6,
+    marginTop: 4,
   },
   changeOverlayPill: {
     position: 'absolute',
-    bottom: 8,
-    right: 8,
+    bottom: 6,
+    right: 6,
     backgroundColor: 'rgba(7, 29, 63, 0.85)',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -1307,28 +1401,24 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '600',
   },
-  // Update button in light green (Screenshot 5)
   modalFooterRow: {
-    marginTop: 18,
+    marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
     alignItems: 'flex-end',
   },
   modalSubmitBtn: {
-    backgroundColor: '#A3E635', // Lime/Light green like Screenshot 5
-    paddingHorizontal: 28,
+    backgroundColor: '#0B3B82', // Standard Academic Blue Theme
+    paddingHorizontal: 24,
     paddingVertical: 10,
     borderRadius: 8,
-    shadowColor: '#84CC16',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalSubmitBtnText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
-    color: '#071D3F',
+    color: '#FFFFFF',
   },
 });

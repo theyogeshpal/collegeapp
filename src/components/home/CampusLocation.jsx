@@ -70,14 +70,14 @@ export default function CampusLocation() {
 
   return (
     <View style={styles.container}>
-      {/* 1. Header with Scholar / Campus Location icon */}
+      
       <SectionHeader
         badge="CAMPUS LOCATION"
         icon="location"
         title="Visit Our Campus"
       />
 
-      {/* 2. Single Live Google Map Viewport Frame matching Screenshot */}
+      
       <View style={styles.mapWrapper}>
         <View style={styles.mapViewport}>
           <WebView
@@ -93,7 +93,7 @@ export default function CampusLocation() {
             domStorageEnabled={true}
           />
 
-          {/* Loading Indicator */}
+          
           {isMapLoading && (
             <View style={styles.loaderOverlay} pointerEvents="none">
               <ActivityIndicator size="large" color={COLORS.primary} />
@@ -101,7 +101,7 @@ export default function CampusLocation() {
             </View>
           )}
 
-          {/* Interaction Lock / Unlock Overlay */}
+          
           {!isInteractive && (
             <TouchableOpacity
               style={styles.touchOverlay}
@@ -115,7 +115,7 @@ export default function CampusLocation() {
             </TouchableOpacity>
           )}
 
-          {/* Done Button when Interactive */}
+          
           {isInteractive && (
             <TouchableOpacity
               style={styles.lockMapBtn}
@@ -128,21 +128,21 @@ export default function CampusLocation() {
           )}
         </View>
 
-        {/* 3. Floating Location Information Card (Exact Web Match) */}
+        
         <View style={styles.floatingLocationCard}>
           <View style={styles.cardRow}>
-            {/* Blue Pin Icon */}
+            
             <View style={styles.cardPin}>
               <Ionicons name="location" size={18} color="#1558B0" />
             </View>
 
-            {/* Address Details */}
+            
             <View style={styles.cardInfo}>
               <Text style={styles.cardTitle}>{CAMPUS_INFO.title}</Text>
               <Text style={styles.cardAddressPrimary}>{CAMPUS_INFO.addressLine1}</Text>
               <Text style={styles.cardAddressSecondary}>{CAMPUS_INFO.addressLine2}</Text>
 
-              {/* Map & Contact Links Row */}
+              
               <View style={styles.linksRow}>
                 <TouchableOpacity
                   style={styles.googleMapsLink}

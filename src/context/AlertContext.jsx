@@ -187,7 +187,7 @@ export function AlertProvider({ children }) {
               },
             ]}
           >
-            {/* Top University Brand Badge */}
+            
             <View style={[styles.badgeWrap, { backgroundColor: theme.badgeBg }]}>
               <Ionicons name="school" size={10} color={theme.badgeColor} style={{ marginRight: 4 }} />
               <Text style={[styles.badgeText, { color: theme.badgeColor }]}>
@@ -195,20 +195,20 @@ export function AlertProvider({ children }) {
               </Text>
             </View>
 
-            {/* Custom Icon Circle */}
+            
             <View style={[styles.iconCircle, { backgroundColor: theme.bg }]}>
               <Ionicons name={theme.icon} size={32} color={theme.color} />
             </View>
 
-            {/* Title */}
+            
             <Text style={styles.alertTitle}>{alertConfig.title}</Text>
 
-            {/* Message */}
+            
             {alertConfig.message ? (
               <Text style={styles.alertMessage}>{alertConfig.message}</Text>
             ) : null}
 
-            {/* Action Buttons */}
+            
             <View
               style={[
                 styles.buttonsRow,

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,30 +14,133 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PENDING_EVENTS_LIST } from '../../constants/eventsData';
+import { adminDashboardApi } from '../../services/api';
 import { COLORS } from '../../constants/theme';
+import { useAuth } from '../../context/AuthContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-/**
- * Pending Event Management Screen
- * 1:1 match with Screenshot 2 (alumni.vcsguuhf.ac.in/admin/event/pending)
- * Uses strict VCSG Academic Blue Palette (#0B3B82)
- */
+const formatEventDate = (dateStr, timeStr) => {
+  if (!dateStr) return 'TBA';
+  try {
+    const normalized = typeof dateStr === 'string' ? dateStr.replace(' ', 'T') : dateStr;
+    const date = new Date(normalized);
+    if (isNaN(date.getTime())) {
+      const parts = String(dateStr).split(/[- :T]/);
+      if (parts.length >= 3) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const year = parts[0];
+        const monthIdx = parseInt(parts[1], 10) - 1;
+        const day = parts[2];
+        const monthName = months[monthIdx] || parts[1];
+        let timeFormatted = '';
+        if (parts.length >= 5 && (parseInt(parts[3], 10) > 0 || parseInt(parts[4], 10) > 0)) {
+          const hour = parseInt(parts[3], 10);
+          const min = parts[4];
+          const ampm = hour >= 12 ? 'PM' : 'AM';
+          const hour12 = hour % 12 || 12;
+          timeFormatted = ` • ${hour12}:${min} ${ampm}`;
+        } else if (timeStr) {
+          timeFormatted = ` • ${timeStr}`;
+        }
+        return `${day} ${monthName} ${year}${timeFormatted}`;
+      }
+      return String(dateStr);
+    }
+
+    const day = date.getDate().toString().padStart(2, '0');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = months[date.getMonth()];
+    const year = date.getFullYear();
+
+    const hours = date.getHours();
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    let timeFormatted = '';
+    if (hours !== 0 || date.getMinutes() !== 0) {
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      const hour12 = hours % 12 || 12;
+      timeFormatted = ` • ${hour12}:${minutes} ${ampm}`;
+    } else if (timeStr) {
+      timeFormatted = ` • ${timeStr}`;
+    }
+
+    return `${day} ${month} ${year}${timeFormatted}`;
+  } catch {
+    return String(dateStr || 'TBA');
+  }
+};
+
 export default function PendingEventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
 
   const topInset = Math.max(
     insets.top,
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [pendingList, setPendingList] = useState(PENDING_EVENTS_LIST);
+  // Access Control: Block non-admin alumni members
+  if (!user?.isAdmin) {
+    return (
+      <View style={[styles.screen, { paddingTop: topInset, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }]}>
+        <View style={styles.restrictedCard}>
+          <View style={styles.restrictedIconBox}>
+            <Ionicons name="lock-closed" size={38} color="#DC2626" />
+          </View>
+          <Text style={styles.restrictedTitle}>Access Restricted</Text>
+          <Text style={styles.restrictedDesc}>
+            The Pending Events queue is exclusively accessible to Administrators. Alumni members can create events or view published events under My Events.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.restrictedPrimaryBtn}
+            onPress={() => router.replace('/all-events')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="calendar-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+            <Text style={styles.restrictedPrimaryBtnText}>Go to All Events</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.restrictedSecondaryBtn}
+            onPress={() => router.replace('/admin')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="home-outline" size={18} color="#0B3B82" style={{ marginRight: 8 }} />
+            <Text style={styles.restrictedSecondaryBtnText}>Back to Portal</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const [pendingList, setPendingList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+
+  useEffect(() => {
+    adminDashboardApi.getEventRequests(0).then((res) => {
+      if (res?.success && Array.isArray(res.data)) {
+        const mapped = res.data.map((item, idx) => ({
+          id: String(item.id || `event-${idx}`),
+          title: item.title || '',
+          category: item.category?.name || item.event_category || 'General',
+          location: item.location || 'University Campus',
+          date: formatEventDate(item.date, item.time),
+          price: item.price ? `₹${item.price}` : 'Free',
+          tickets: `${item.number_of_ticket_left ?? item.number_of_ticket ?? 0} tickets`,
+          author: item.author?.name || 'Alumni Member',
+          description: item.description || '',
+        }));
+        setPendingList(mapped);
+      } else {
+        setPendingList([]);
+      }
+    });
+  }, []);
 
   const filteredList = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -55,9 +158,14 @@ export default function PendingEventsScreen() {
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Approve & Publish',
-        onPress: () => {
-          setPendingList((prev) => prev.filter((p) => p.id !== item.id));
-          Alert.alert('Approved', `Event has been approved and published to all alumni.`);
+        onPress: async () => {
+          try {
+            await adminDashboardApi.updateEventStatus(item.id, 1);
+            setPendingList((prev) => prev.filter((p) => p.id !== item.id));
+            Alert.alert('Approved', `Event has been approved and published to all alumni.`);
+          } catch {
+            Alert.alert('Error', 'Failed to approve event on server.');
+          }
         },
       },
     ]);
@@ -69,9 +177,14 @@ export default function PendingEventsScreen() {
       {
         text: 'Reject Request',
         style: 'destructive',
-        onPress: () => {
-          setPendingList((prev) => prev.filter((p) => p.id !== item.id));
-          Alert.alert('Rejected', `Event proposal has been rejected.`);
+        onPress: async () => {
+          try {
+            await adminDashboardApi.updateEventStatus(item.id, 2);
+            setPendingList((prev) => prev.filter((p) => p.id !== item.id));
+            Alert.alert('Rejected', `Event proposal has been rejected.`);
+          } catch {
+            Alert.alert('Error', 'Failed to reject event on server.');
+          }
         },
       },
     ]);
@@ -81,7 +194,7 @@ export default function PendingEventsScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -110,17 +223,17 @@ export default function PendingEventsScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Page Title Row matching Screenshot 2 */}
+        
         <View style={styles.pageHeaderRow}>
           <View>
             <Text style={styles.pageTitle}>Pending Event</Text>
-            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/admin/event/pending</Text>
+            <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/admin/event/pending</Text>
           </View>
         </View>
 
-        {/* Card Container */}
+        
         <View style={styles.cardContainer}>
-          {/* Controls Bar: Search & Entries */}
+          
           <View style={styles.controlsRow}>
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
@@ -179,7 +292,7 @@ export default function PendingEventsScreen() {
             </View>
           )}
 
-          {/* View Mode Toggle: Card View vs Table View */}
+          
           <View style={styles.viewModeToggleRow}>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
@@ -224,7 +337,7 @@ export default function PendingEventsScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* DUAL VIEW: CARD VIEW OR HORIZONTAL TABLE */}
+          
           {viewMode === 'cards' ? (
             <View style={styles.cardsListContainer}>
               {filteredList.length === 0 ? (
@@ -288,13 +401,13 @@ export default function PendingEventsScreen() {
             </View>
           ) : (
             <>
-              {/* Scroll Hint Badge */}
+              
               <View style={styles.scrollHintBadge}>
                 <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
                 <Text style={styles.scrollHintText}>Swipe horizontally to view all table columns</Text>
               </View>
 
-              {/* Horizontal Scrollable Table Container */}
+              
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={true}
@@ -302,7 +415,7 @@ export default function PendingEventsScreen() {
                 contentContainerStyle={styles.horizontalTableScroll}
               >
                 <View style={styles.tableInnerWrapper}>
-                  {/* Table Header Row (Exact columns from Screenshot 2) */}
+                  
                   <View style={styles.tableHeaderRow}>
                     <Text style={[styles.tableHeaderCell, { width: 180 }]}>Event Title</Text>
                     <Text style={[styles.tableHeaderCell, { width: 130 }]}>Category</Text>
@@ -312,7 +425,7 @@ export default function PendingEventsScreen() {
                     <Text style={[styles.tableHeaderCell, { width: 90, textAlign: 'center' }]}>Action</Text>
                   </View>
 
-                  {/* Table Content */}
+                  
                   {filteredList.length === 0 ? (
                     <View style={styles.emptyTableState}>
                       <Text style={styles.emptyTableText}>No data available in table</Text>
@@ -367,7 +480,7 @@ export default function PendingEventsScreen() {
             </>
           )}
 
-          {/* Table Footer matching Screenshot 2 */}
+          
           <View style={styles.tableFooterRow}>
             <Text style={styles.footerCountText}>
               Showing 0 to {filteredList.length} of {filteredList.length} entries
@@ -811,5 +924,75 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+
+  // Restricted Access View
+  restrictedCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 28,
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 360,
+    elevation: 4,
+    shadowColor: '#071D3F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  restrictedIconBox: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  restrictedTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 10,
+  },
+  restrictedDesc: {
+    fontSize: 13.5,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  restrictedPrimaryBtn: {
+    backgroundColor: '#0B3B82',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  restrictedPrimaryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  restrictedSecondaryBtn: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  restrictedSecondaryBtnText: {
+    color: '#0B3B82',
+    fontWeight: '700',
+    fontSize: 14,
   },
 });

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -6,8 +6,26 @@ import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { WHY_JOIN_POINTS } from '../../constants/mockData';
 import SectionHeader from '../common/SectionHeader';
 
-export default function WhyJoinCommunity() {
+export default function WhyJoinCommunity({ cmsData }) {
   const router = useRouter();
+
+  const title = cmsData?.join_our_community_title || cmsData?.why_join_setting?.title || 'More Than an Alumni Network';
+  const subtitle = cmsData?.why_join_setting?.subtitle || 'Stay connected, grow together, and continue your journey with the VCSG UUHF community.';
+
+  const points = useMemo(() => {
+    if (cmsData?.why_join_setting?.points && Array.isArray(cmsData.why_join_setting.points) && cmsData.why_join_setting.points.length > 0) {
+      return cmsData.why_join_setting.points.map((p, idx) => ({
+        id: String(idx + 1),
+        number: `0${idx + 1}`,
+        icon: p.icon || 'star-outline',
+        title: p.title || `Advantage ${idx + 1}`,
+        desc: p.description || p.desc || '',
+        actionText: p.actionText || 'Learn More',
+        route: '/(tabs)/events',
+      }));
+    }
+    return WHY_JOIN_POINTS || [];
+  }, [cmsData]);
 
   const handleCardPress = (item) => {
     if (item.route) {
@@ -20,13 +38,13 @@ export default function WhyJoinCommunity() {
       <SectionHeader
         badge="WHY JOIN THE COMMUNITY"
         icon="school"
-        title="More Than an Alumni Network"
-        subtitle="Stay connected, grow together, and continue your journey with the VCSG UUHF community."
+        title={title}
+        subtitle={subtitle}
       />
 
-      {/* Grid of 6 Cards matching website */}
+      
       <View style={styles.gridContainer}>
-        {(WHY_JOIN_POINTS || []).map((item) => (
+        {(points || []).map((item) => (
           <TouchableOpacity
             key={item.id}
             style={styles.card}

@@ -31,7 +31,7 @@ export default function MemoriesStories() {
 
   return (
     <View style={styles.container}>
-      {/* 1. Main Section Header */}
+      
       <View style={styles.headerContainer}>
         <View style={styles.badgePill}>
           <Ionicons name="images" size={11} color={COLORS.primary} style={styles.starIcon} />
@@ -43,7 +43,7 @@ export default function MemoriesStories() {
         <View style={styles.accentDivider} />
       </View>
 
-      {/* 2. Interactive Segmented Tabs (Photos vs Videos) */}
+      
       <View style={styles.tabSwitcher}>
         <TouchableOpacity
           style={[styles.switcherTab, activeTab === 'photos' && styles.switcherTabActive]}
@@ -86,7 +86,7 @@ export default function MemoriesStories() {
         </TouchableOpacity>
       </View>
 
-      {/* 3. Panel Content */}
+      
       {activeTab === 'photos' ? (
         /* PHOTO ARCHIVES PANEL */
         <View style={styles.card}>
@@ -102,7 +102,7 @@ export default function MemoriesStories() {
             </Text>
           </View>
 
-          {/* 4 Photos Mosaic Grid */}
+          
           <View style={styles.photoGrid}>
             <View style={styles.gridRow}>
               <View style={[styles.photoBox, styles.photoBoxLarge]}>
@@ -139,7 +139,7 @@ export default function MemoriesStories() {
             </View>
           </View>
 
-          {/* Explore All Photos Button */}
+          
           <TouchableOpacity
             style={styles.exploreActionBtn}
             onPress={handleExplorePhotos}
@@ -164,7 +164,7 @@ export default function MemoriesStories() {
             </Text>
           </View>
 
-          {/* Video Container */}
+          
           <TouchableOpacity
             style={styles.videoPlayerBox}
             activeOpacity={0.9}
@@ -185,7 +185,7 @@ export default function MemoriesStories() {
               style={styles.videoGradientOverlay}
             />
 
-            {/* Top Badges */}
+            
             <View style={styles.videoTopRow}>
               <View style={styles.videoBadgeTag}>
                 <Ionicons name="folder" size={10} color="#F59E0B" />
@@ -198,14 +198,14 @@ export default function MemoriesStories() {
               </View>
             </View>
 
-            {/* Centered Circular Play Button */}
+            
             <View style={styles.playButtonWrapper}>
               <View style={styles.playButtonCircle}>
                 <Ionicons name="play" size={26} color="#FFFFFF" style={{ marginLeft: 3 }} />
               </View>
             </View>
 
-            {/* Bottom Titles Overlay */}
+            
             <View style={styles.videoBottomInfo}>
               <Text style={styles.videoTitle}>
                 {CAMPUS_STORIES_DATA.videoStories.title}
@@ -216,7 +216,7 @@ export default function MemoriesStories() {
             </View>
           </TouchableOpacity>
 
-          {/* Explore All Videos Button */}
+          
           <TouchableOpacity
             style={styles.exploreActionBtn}
             onPress={handleExploreVideos}

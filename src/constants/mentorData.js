@@ -1,11 +1,7 @@
-// ========================================================
 // VCSG UUHF - BE A MENTOR DATASETS
-// Synced 1:1 with Laravel Backend BeMentorController.php
-// and Screenshots 3, 4, 5:
 // - alumni/be_mentor/index (Pending)
 // - alumni/be_mentor/Approved (Approved)
 // - alumni/be_mentor/Rejected (Rejected)
-// ========================================================
 
 export const INITIAL_APPROVED_MENTORS = [
   {

@@ -13,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,29 +22,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import { UNIVERSITY_INFO } from '../constants/mockData';
 import { useAuth } from '../context/AuthContext';
+import { authApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { login: authLogin, isLoggedIn, user, isLoading } = useAuth();
-
-  // If already logged in, navigate directly
-  useEffect(() => {
-    if (!isLoading && isLoggedIn && user) {
-      if (user.isAdmin) {
-        router.replace('/admin');
-      } else {
-        router.replace('/(tabs)/profile');
-      }
-    }
-  }, [isLoading, isLoggedIn, user]);
+  const { login: authLogin, isLoggedIn, user, logout } = useAuth();
 
   // Form State - Empty by default, 100% stable without focus-hopping
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const handleForgotPassword = () => {
     Alert.prompt
@@ -70,34 +62,53 @@ export default function LoginScreen() {
         );
   };
 
-  const handleLogin = () => {
+  const handleLogin = async (overrideEmail, overridePassword) => {
+    const effectiveEmail = typeof overrideEmail === 'string' ? overrideEmail : email;
+    const effectivePassword = typeof overridePassword === 'string' ? overridePassword : password;
+
+    const loginEmail = (effectiveEmail || '').trim();
+    const loginPass = (effectivePassword || '').trim();
+
     // Basic validations
-    if (!email.trim()) {
+    if (!loginEmail) {
       Alert.alert('Required Field', 'Please enter your registered email address.');
       return;
     }
-    if (!email.includes('@') || !email.includes('.')) {
+    if (!loginEmail.includes('@') || !loginEmail.includes('.')) {
       Alert.alert('Invalid Email', 'Please enter a valid email address.');
       return;
     }
-    if (!password.trim()) {
+    if (!loginPass) {
       Alert.alert('Required Field', 'Please enter your account password.');
       return;
     }
 
-    // Role-based authentication via AuthContext
-    const loggedUser = authLogin({ email, password });
+    setLoading(true);
+    try {
+      const res = await authApi.login(loginEmail, loginPass);
+      if (!res || !res.success) {
+        const errorMsg =
+          res?.message ||
+          (res?.errors && Array.isArray(res.errors) ? res.errors.join('\n') : null) ||
+          'Invalid email or password. Please check your credentials and try again.';
+        Alert.alert('Login Failed', errorMsg);
+        return;
+      }
 
-    const isUserAdmin =
-      loggedUser?.isAdmin ||
-      email.toLowerCase().includes('admin') ||
-      email.toLowerCase() === 'admin@gmail.com' ||
-      email.toLowerCase() === 'superadmin@gmail.com';
+      // Strictly verified by backend server
+      const uData = res.data?.user || res.data;
+      authLogin({ ...uData, email: loginEmail });
 
-    if (isUserAdmin) {
+      // Navigate to unified portal (renders role-tailored view based on user.isAdmin)
       router.replace('/admin');
-    } else {
-      router.replace('/(tabs)/profile');
+    } catch (err) {
+      console.warn('Login error:', err);
+      Alert.alert(
+        'Login Error',
+        err?.message || 'Network error occurred while connecting to the server. Please try again.'
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -108,7 +119,7 @@ export default function LoginScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
       enabled={Platform.OS === 'ios'}
     >
-      {/* 1. TOP HEADER APP BAR */}
+      
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -138,20 +149,18 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* ========================================================
-            2. UNIVERSITY HERO BANNER (Matches Website Navy Theme)
-            ======================================================== */}
+        
         <LinearGradient
           colors={['#071D3F', '#0B3B82', '#1558B0']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroBanner}
         >
-          {/* Decorative Background Circles */}
+          
           <View style={styles.decorCircle1} />
           <View style={styles.decorCircle2} />
 
-          {/* University Seal / Crest */}
+          
           <View style={styles.logoBadgeWrap}>
             <View style={styles.logoCircle}>
               <Image
@@ -173,9 +182,7 @@ export default function LoginScreen() {
           </View>
         </LinearGradient>
 
-        {/* ========================================================
-            3. CLEAN LOGIN CARD CONTAINER
-            ======================================================== */}
+        
         <View style={styles.formContainer}>
           <View style={styles.cardHeader}>
             <View>
@@ -184,7 +191,7 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {/* "Don't have an account? Sign up" */}
+          
           <View style={styles.signupPromptRow}>
             <Text style={styles.signupPromptText}>Don't have an account? </Text>
             <TouchableOpacity
@@ -195,7 +202,48 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* INPUT 1: EMAIL ADDRESS */}
+          
+          {isLoggedIn && user && (
+            <View style={{
+              backgroundColor: user.isAdmin ? '#FEF3C7' : '#EFF6FF',
+              borderColor: user.isAdmin ? '#FDE68A' : '#BFDBFE',
+              borderWidth: 1,
+              borderRadius: 14,
+              padding: 12,
+              marginBottom: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={{ fontSize: 10.5, fontWeight: '800', color: user.isAdmin ? '#B45309' : '#1E40AF', letterSpacing: 0.5 }}>
+                  LOGGED IN AS: {user.isAdmin ? 'ADMINISTRATOR' : 'ALUMNI MEMBER'}
+                </Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginTop: 2 }}>
+                  {user.name} ({user.email})
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  logout();
+                  setEmail('');
+                  setPassword('');
+                }}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#EF4444' }}>Sign Out</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          
           <View style={styles.inputFieldBlock}>
             <Text style={styles.inputLabel}>Email Address</Text>
             <View style={styles.inputWrapper}>
@@ -230,7 +278,7 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {/* INPUT 2: PASSWORD */}
+          
           <View style={styles.inputFieldBlock}>
             <View style={styles.passwordLabelRow}>
               <Text style={styles.inputLabel}>Password</Text>
@@ -277,11 +325,12 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {/* PRIMARY LOGIN BUTTON */}
+          
           <TouchableOpacity
-            style={styles.primaryLoginBtn}
+            style={[styles.primaryLoginBtn, loading && { opacity: 0.7 }]}
             activeOpacity={0.85}
-            onPress={handleLogin}
+            onPress={() => handleLogin()}
+            disabled={loading}
           >
             <LinearGradient
               colors={['#071D3F', '#0B3B82', '#1558B0']}
@@ -289,15 +338,21 @@ export default function LoginScreen() {
               end={{ x: 1, y: 0 }}
               style={styles.loginBtnGradient}
             >
-              <Text style={styles.primaryLoginBtnText}>Log In</Text>
-              <View style={styles.loginBtnArrowCircle}>
-                <Ionicons name="arrow-forward" size={16} color="#0B3B82" />
-              </View>
+              {loading ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
+                  <Text style={styles.primaryLoginBtnText}>Verifying Credentials...</Text>
+                </View>
+              ) : (
+                <>
+                  <Text style={styles.primaryLoginBtnText}>Log In</Text>
+                  <View style={styles.loginBtnArrowCircle}>
+                    <Ionicons name="arrow-forward" size={16} color="#0B3B82" />
+                  </View>
+                </>
+              )}
             </LinearGradient>
           </TouchableOpacity>
-
-        
-          
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -310,7 +365,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F6F9FD',
   },
 
-  // 1. TOP NAVBAR
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -358,7 +412,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
-  // 2. HERO BANNER
   heroBanner: {
     paddingHorizontal: SPACING.xl,
     paddingTop: 28,
@@ -448,7 +501,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
 
-  // 3. FORM CONTAINER
   formContainer: {
     marginTop: -20,
     marginHorizontal: SPACING.lg,
@@ -653,5 +705,77 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748B',
     marginTop: 1,
+  },
+
+  // DEMO CREDENTIALS SECTION
+  demoSectionBox: {
+    marginTop: 22,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  demoSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  demoSectionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#071D3F',
+    letterSpacing: 0.3,
+  },
+  demoButtonsCol: {
+    gap: 8,
+  },
+  demoFillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    padding: 10,
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+  },
+  demoFillBtnActive: {
+    borderColor: '#0B3B82',
+    backgroundColor: '#EFF6FF',
+  },
+  demoRoleIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#EAF3FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  demoRoleTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  demoCredText: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  demoActionChip: {
+    backgroundColor: '#EAF3FF',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  demoActionChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0B3B82',
   },
 });

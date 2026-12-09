@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl, Alert } from 'react-native';
+import { useRouter } from 'expo-router';
 import HeaderHero from '../../components/home/HeaderHero';
 import QuickActions from '../../components/home/QuickActions';
 import AlumniMarquee from '../../components/home/AlumniMarquee';
@@ -15,21 +16,43 @@ import NewAlumni from '../../components/home/NewAlumni';
 import MemoriesStories from '../../components/home/MemoriesStories';
 import CampusLocation from '../../components/home/CampusLocation';
 import { COLORS, SPACING } from '../../constants/theme';
+import { settingsApi } from '../../services/api';
 
 export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
+  const [cmsData, setCmsData] = useState(null);
   const [aboutY, setAboutY] = useState(0);
   const scrollViewRef = useRef(null);
 
-  const onRefresh = React.useCallback(() => {
-    setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 1200);
+  const fetchPublicCmsData = useCallback(() => {
+    return settingsApi.getPublicSettings()
+      .then((res) => {
+        if (res?.data) {
+          setCmsData(res.data);
+        } else if (res && typeof res === 'object') {
+          setCmsData(res);
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching public website settings:', err);
+      });
   }, []);
 
+  useEffect(() => {
+    fetchPublicCmsData();
+  }, [fetchPublicCmsData]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchPublicCmsData().finally(() => {
+      setRefreshing(false);
+    });
+  }, [fetchPublicCmsData]);
+
+  const router = useRouter();
+
   const handleNotificationPress = () => {
-    Alert.alert('Notifications', 'You have 2 new updates from VCSG Alumni Association.');
+    router.push('/notifications');
   };
 
   const scrollToAbout = () => {
@@ -57,51 +80,52 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* 1. Refined Academic Header & Hero Banner */}
+        
         <HeaderHero
+          cmsData={cmsData}
           onNotificationPress={handleNotificationPress}
           onAboutPress={scrollToAbout}
         />
 
-        {/* 2. Compact 2x2 Quick Action Cards (Pulled smoothly over wave) */}
+        
         <QuickActions onAboutPress={scrollToAbout} />
 
-        {/* 3. Soft Academic Marquee Ticker */}
+        
         <AlumniMarquee />
 
-        {/* 4. Upcoming Events (Dashboard Priority) */}
+        
         <UpcomingEvents />
 
-        {/* 5. Latest Community News & Updates */}
+        
         <LatestNews />
 
-        {/* 6. WHY JOIN THE COMMUNITY (More Than an Alumni Network - 6 Cards) */}
-        <WhyJoinCommunity />
+        
+        <WhyJoinCommunity cmsData={cmsData} />
 
-        {/* 7. LEADERSHIP DESK (From the Desk of Vice Chancellor) */}
-        <LeadershipVoices />
+        
+        <LeadershipVoices cmsData={cmsData} />
 
-        {/* 8. OUR PROCESS (How We Work - 5 Connected Steps) */}
+        
         <OurProcess />
 
-        {/* 9. ABOUT US (About Alumni! & University Stats) */}
+        
         <View onLayout={(e) => setAboutY(e.nativeEvent.layout.y)}>
-          <AboutUs />
+          <AboutUs cmsData={cmsData} />
         </View>
 
-        {/* 10. GLOBAL REACH (Your Network Around the Globe - Counters & Join CTA) */}
+        
         <GlobalNetworkSection />
 
-        {/* 11. ALUMNI VOICES (Inspiring Stories & Journeys) */}
+        
         <AlumniVoices />
 
-        {/* 12. NEW ALUMNI (Recently Joined Alumni) */}
+        
         <NewAlumni />
 
-        {/* 13. CAMPUS STORIES & MEMORIES (Photo Archives & Video Tour) */}
+        
         <MemoriesStories />
 
-        {/* 14. CAMPUS LOCATION (Visit Our Campus - Bharsar & Ranichauri) */}
+        
         <CampusLocation />
       </ScrollView>
     </View>

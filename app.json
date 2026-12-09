@@ -1,22 +1,24 @@
 {
   "expo": {
-    "name": "VCSG",
-    "slug": "VCSG",
+    "name": "VCSG Alumni",
+    "slug": "vcsg-alumni",
     "scheme": "vcsg",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vcsg.alumni",
+      "buildNumber": "1.0.0"
     },
     "android": {
       "package": "com.vcsg.alumni",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#071D3F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "monochromeImage": "./assets/android-icon-foreground.png"
       }
     },
     "web": {
@@ -24,7 +26,21 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#071D3F",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#071D3F"
+          }
+        }
+      ]
     ]
   }
 }

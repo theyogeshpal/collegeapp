@@ -162,7 +162,7 @@ export const NEWS_PAGE_DATA = {
       authority: 'VCSG UUHF Administrative Gazette',
       fileType: 'PDF',
       fileSize: '1.2 MB',
-      pdfUrl: 'https://alumni.vcsguuhf.ac.in/storage/uploads/notice/7011743433691.pdf',
+      pdfUrl: 'https://alumni.nccfdemo.com/storage/uploads/notice/7011743433691.pdf',
       isNew: true,
       content: [
         'Veer Chandra Singh Garhwali Uttarakhand University of Horticulture & Forestry hereby issues an official communiqué regarding the institutional framework for alumni networking.',

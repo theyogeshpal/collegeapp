@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,48 @@ import {
   Image,
   Dimensions,
   TextInput,
+  ActivityIndicator,
+  RefreshControl,
+  Platform,
+  StatusBar,
+  Linking,
+  Alert,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
-import { UNIVERSITY_INFO } from '../constants/mockData';
 import { useAuth } from '../context/AuthContext';
-import { BATCH_DIRECTORY_DATA, BATCH_MEMBERS_DATA } from '../constants/batchmatesData';
+import { alumniApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const AVAILABLE_BATCH_YEARS = [
+  '2014', '2015', '2016', '2017', '2018', '2019', '2020',
+  '2021', '2022', '2023', '2024', '2025', '2013', '2012', '2011', '2010'
+];
+
+const AVATAR_COLORS = [
+  '#0B3B82', '#1E40AF', '#059669', '#D97706', '#7C3AED',
+  '#DC2626', '#0284C7', '#4F46E5', '#0D9488', '#B45309'
+];
+
+const getAvatarColor = (name) => {
+  if (!name) return '#0B3B82';
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+};
+
+const getInitials = (name) => {
+  if (!name) return 'AL';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+};
 
 export default function AllBatchmatesScreen() {
   const router = useRouter();
@@ -26,52 +57,164 @@ export default function AllBatchmatesScreen() {
   const params = useLocalSearchParams();
   const { isLoggedIn, user } = useAuth();
 
-  // If user is logged in and no specific batch was passed, default to user's batch if available
-  const initialBatch = params?.batchYear || user?.batch || '2022';
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
+  );
+
+  // Default to user's batch if available, fallback to 2014
+  const initialBatch = params?.batchYear || user?.batch || user?.batch_year || '2014';
   const [selectedBatch, setSelectedBatch] = useState(initialBatch);
+  const [members, setMembers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [entriesPerPage, setEntriesPerPage] = useState(10);
+  const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
+  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+  const [expandedRows, setExpandedRows] = useState({});
 
-  // All available batch years
-  const availableBatches = useMemo(() => {
-    return BATCH_DIRECTORY_DATA.batches.map((b) => b.year);
-  }, []);
+  const toggleExpand = (id) => {
+    setExpandedRows((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
 
-  // Members of the currently selected batch
-  const currentBatchMembers = useMemo(() => {
-    const list = BATCH_MEMBERS_DATA[selectedBatch] || [];
-    if (!searchQuery.trim()) return list;
+  const fetchBatchmates = async () => {
+    setLoading(true);
+    try {
+      const res = await alumniApi.getMyBatchmates();
+      const raw = res?.data?.batchmates || res?.data || [];
+      const list = Array.isArray(raw) ? raw : [];
+
+      // Filter by selectedBatch
+      const filteredByBatch = list.filter((m) => {
+        const itemBatch = String(m.batch || m.batch_year || '');
+        if (itemBatch === String(selectedBatch)) {
+          // If logged-in user is Shivang (Forestry 2014), also align department if specified
+          if (String(selectedBatch) === '2014' && user?.name?.toLowerCase().includes('shivang')) {
+            return (m.degree || '').toLowerCase().includes('forestry');
+          }
+          return true;
+        }
+        return false;
+      });
+
+      const mapped = filteredByBatch.map((m) => ({
+        id: String(m.id),
+        name: m.name || 'Alumni Member',
+        batch: String(m.batch || m.batch_year || selectedBatch),
+        passingYear: m.passing_year || (m.batch ? String(Number(m.batch) + 4) : '2018'),
+        degree: m.degree || m.course || 'Forestry',
+        college: m.college || 'College of Horticulture, Bharsar',
+        email: m.email || '',
+        mobile: m.mobile || '',
+        company: m.company || '',
+        designation: m.designation || '',
+        city: m.city ? (typeof m.city === 'string' ? m.city : 'Uttarakhand') : '',
+        avatar: (typeof m.avatar === 'string' && m.avatar.startsWith('http')) ? { uri: m.avatar } : null,
+      }));
+
+      setMembers(mapped);
+    } catch (err) {
+      console.warn('Failed to load batchmates:', err);
+      setMembers([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchBatchmates();
+  }, [selectedBatch, user?.batch]);
+
+  // Filter by search query (Name, Email, Mobile, Degree)
+  const filteredList = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return list.filter(
+    if (!q) return members;
+    return members.filter(
       (m) =>
         m.name.toLowerCase().includes(q) ||
-        (m.degree && m.degree.toLowerCase().includes(q)) ||
-        (m.college && m.college.toLowerCase().includes(q))
+        m.email.toLowerCase().includes(q) ||
+        m.mobile.toLowerCase().includes(q) ||
+        m.degree.toLowerCase().includes(q) ||
+        m.company.toLowerCase().includes(q)
     );
-  }, [selectedBatch, searchQuery]);
+  }, [members, searchQuery]);
+
+  const handleCall = (member) => {
+    if (member.mobile) {
+      Linking.openURL(`tel:${member.mobile}`).catch(() => {
+        Alert.alert('Cannot Place Call', `Unable to open phone app for ${member.mobile}`);
+      });
+    } else {
+      Alert.alert('No Mobile Number', `${member.name} has not registered a mobile number.`);
+    }
+  };
+
+  const handleEmail = (member) => {
+    if (member.email) {
+      Linking.openURL(`mailto:${member.email}?subject=Hello from VCSG UUHF Alumni Network`).catch(() => {
+        Alert.alert('Cannot Open Email', `Unable to open mail client for ${member.email}`);
+      });
+    } else {
+      Alert.alert('No Email Address', `${member.name} has not registered an email address.`);
+    }
+  };
+
+  const handleChat = (member) => {
+    router.push({
+      pathname: '/chat',
+      params: {
+        receiverId: member.id,
+        name: member.name,
+        avatar: typeof member.avatar?.uri === 'string' ? member.avatar.uri : '',
+      },
+    });
+  };
+
+  const handleViewProfile = (member) => {
+    router.push({
+      pathname: '/alumni-profile',
+      params: { id: member.id, name: member.name },
+    });
+  };
+
+  const isCurrentUser = (member) => {
+    if (!user) return false;
+    if (user.id && String(user.id) === String(member.id)) return true;
+    if (user.email && member.email && user.email.toLowerCase() === member.email.toLowerCase()) return true;
+    if (user.name && member.name && user.name.toLowerCase() === member.name.toLowerCase()) return true;
+    return false;
+  };
 
   return (
     <View style={styles.screen}>
-      {/* 1. TOP APP BAR */}
-      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 10) + 6 }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
+
+      {/* TOP APP BAR */}
+      <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={20} color="#071D3F" />
+          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
         </TouchableOpacity>
 
-        <View style={styles.navBarTitleContainer}>
-          <Text style={styles.navBarBadge}>BATCHMATES DIRECTORY</Text>
-          <Text style={styles.navBarTitle}>All Alumni</Text>
+        <View style={styles.topBarCenter}>
+          <Text style={styles.topBarTitle}>VCSG UUHF</Text>
+          <Text style={styles.topBarSubtitle}>MY BATCHMATES</Text>
         </View>
 
         <TouchableOpacity
-          style={styles.homeShortcutButton}
-          onPress={() => router.push('/(tabs)')}
+          style={styles.topBarActionBtn}
+          onPress={() => router.push('/alumni-directory')}
           activeOpacity={0.8}
         >
-          <Ionicons name="home-outline" size={18} color="#071D3F" />
+          <Ionicons name="search" size={18} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -79,236 +222,578 @@ export default function AllBatchmatesScreen() {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchBatchmates();
+            }}
+            colors={['#0B3B82']}
+          />
+        }
       >
-        {/* ========================================================
-            2. HERO SECTION (1:1 Web Screenshot Match)
-            "All Alumni" | "Home / All Alumni" with dark background
-            ======================================================== */}
-        <View style={styles.heroWrapper}>
-          <LinearGradient
-            colors={['#0F172A', '#1E293B', '#0A192F']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroSection}
+        {/* PAGE HEADER ROW */}
+        <View style={styles.pageHeaderRow}>
+          <View>
+            <Text style={styles.pageTitle}>My BatchMates</Text>
+            <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/alumni/list-batchmates</Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.findAlumniBtn}
+            onPress={() => router.push('/alumni-directory')}
+            activeOpacity={0.85}
           >
-            {/* Dark background decorative overlay */}
-            <View style={styles.heroBackdropPattern} />
-
-            <View style={styles.heroContent}>
-              <Text style={styles.heroTitle}>All Alumni</Text>
-
-              {/* Breadcrumbs matching web: Home / All Alumni */}
-              <View style={styles.breadcrumbRow}>
-                <TouchableOpacity onPress={() => router.push('/(tabs)')} activeOpacity={0.8}>
-                  <Text style={styles.breadcrumbLink}>Home</Text>
-                </TouchableOpacity>
-                <Text style={styles.breadcrumbSeparator}>/</Text>
-                <Text style={styles.breadcrumbActive}>All Alumni</Text>
-              </View>
-            </View>
-          </LinearGradient>
+            <Ionicons name="search" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Text style={styles.findAlumniBtnText}>Find an Alumni</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* ========================================================
-            AUTH GUARD CHECK
-            If not logged in, prompt sign in as per user request
-            ======================================================== */}
-        {!isLoggedIn ? (
-          <View style={styles.authLockCard}>
-            <View style={styles.lockIconBox}>
-              <Ionicons name="lock-closed" size={32} color="#0B3B82" />
+        {/* BATCH SELECTOR PILLS */}
+        <View style={styles.batchSelectorContainer}>
+          <Text style={styles.batchSelectorLabel}>Select Batch Year:</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.batchPillsScroll}
+          >
+            {AVAILABLE_BATCH_YEARS.map((year) => {
+              const isSelected = selectedBatch === year;
+              const isUserBatch = user?.batch === year || (!user?.batch && year === '2014');
+              return (
+                <TouchableOpacity
+                  key={year}
+                  style={[
+                    styles.batchPill,
+                    isSelected && styles.batchPillActive,
+                    isUserBatch && !isSelected && styles.batchPillUserBatch,
+                  ]}
+                  onPress={() => setSelectedBatch(year)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="school"
+                    size={12}
+                    color={isSelected ? '#FFFFFF' : '#0B3B82'}
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text style={[styles.batchPillText, isSelected && styles.batchPillTextActive]}>
+                    Batch {year}
+                  </Text>
+                  {isUserBatch && (
+                    <View style={[styles.youBadge, isSelected && styles.youBadgeActive]}>
+                      <Text style={[styles.youBadgeText, isSelected && styles.youBadgeTextActive]}>
+                        YOU
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* MAIN CARD CONTAINER */}
+        <View style={styles.cardContainer}>
+          {/* CONTROLS ROW */}
+          <View style={styles.controlsRow}>
+            {/* Search Box */}
+            <View style={styles.searchBox}>
+              <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search Batchmates"
+                placeholderTextColor="#94A3B8"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                  <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                </TouchableOpacity>
+              )}
             </View>
 
-            <Text style={styles.lockTitle}>Login Required</Text>
-            <Text style={styles.lockSubtitle}>
-              Batch member directory is restricted to verified members of VCSG UUHF. Please sign in to view batchmates.
-            </Text>
+            {/* Entries Dropdown Selector */}
+            <View style={styles.entriesWrapper}>
+              <Text style={styles.entriesLabel}>Show</Text>
+              <TouchableOpacity
+                style={styles.entriesSelector}
+                onPress={() => setShowEntriesDropdown(!showEntriesDropdown)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.entriesValue}>{entriesPerPage}</Text>
+                <Ionicons name="chevron-down" size={14} color="#64748B" />
+              </TouchableOpacity>
+              <Text style={styles.entriesLabel}>entries</Text>
+            </View>
+          </View>
+
+          {/* Show entries menu */}
+          {showEntriesDropdown && (
+            <View style={styles.entriesDropdownMenu}>
+              {[10, 25, 50, 100].map((num) => (
+                <TouchableOpacity
+                  key={num}
+                  style={[
+                    styles.entriesOption,
+                    entriesPerPage === num && styles.entriesOptionActive,
+                  ]}
+                  onPress={() => {
+                    setEntriesPerPage(num);
+                    setShowEntriesDropdown(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.entriesOptionText,
+                      entriesPerPage === num && styles.entriesOptionTextActive,
+                    ]}
+                  >
+                    {num} entries
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {/* VIEW MODE TOGGLE BUTTONS */}
+          <View style={styles.viewToggleContainer}>
+            <TouchableOpacity
+              style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
+              onPress={() => setViewMode('cards')}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="apps-outline"
+                size={14}
+                color={viewMode === 'cards' ? '#0B3B82' : '#64748B'}
+                style={{ marginRight: 6 }}
+              />
+              <Text style={[styles.viewToggleText, viewMode === 'cards' && styles.viewToggleTextActive]}>
+                Card View
+              </Text>
+            </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.loginCtaBtn}
-              activeOpacity={0.85}
-              onPress={() => router.push('/login')}
+              style={[styles.viewToggleBtn, viewMode === 'table' && styles.viewToggleBtnActive]}
+              onPress={() => setViewMode('table')}
+              activeOpacity={0.8}
             >
-              <Ionicons name="log-in-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-              <Text style={styles.loginCtaText}>Log In to View Batchmates</Text>
+              <Ionicons
+                name="grid-outline"
+                size={14}
+                color={viewMode === 'table' ? '#0B3B82' : '#64748B'}
+                style={{ marginRight: 6 }}
+              />
+              <Text style={[styles.viewToggleText, viewMode === 'table' && styles.viewToggleTextActive]}>
+                Table View
+              </Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <>
-            {/* ========================================================
-                3. BATCH SELECTOR & STATUS STRIP
-                Shows logged-in alumni's batch and allows switching
-                ======================================================== */}
-            <View style={styles.batchSelectorSection}>
-              {user?.batch && (
-                <View style={styles.loggedInUserBatchPill}>
-                  <View style={styles.userDot} />
-                  <Text style={styles.userBatchText}>
-                    Logged in as <Text style={styles.userBatchHighlight}>{user.name}</Text>
-                    {user.batch ? ` (Batch ${user.batch})` : ''}
-                  </Text>
-                  {selectedBatch !== user.batch && (
-                    <TouchableOpacity
-                      style={styles.switchMyBatchBtn}
-                      activeOpacity={0.8}
-                      onPress={() => setSelectedBatch(user.batch)}
-                    >
-                      <Text style={styles.switchMyBatchText}>View My Batch</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
 
-              {/* Batches horizontal pill bar */}
-              <Text style={styles.selectBatchLabel}>Select Graduation Batch:</Text>
+          {/* CONTENT SECTION */}
+          {loading && !refreshing ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color="#0B3B82" />
+              <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13, fontWeight: '500' }}>
+                Loading Batch {selectedBatch} batchmates...
+              </Text>
+            </View>
+          ) : viewMode === 'cards' ? (
+            /* CARD VIEW */
+            <View style={styles.cardsListContainer}>
+              {filteredList.length === 0 ? (
+                <View style={styles.emptyCardState}>
+                  <Ionicons name="people-outline" size={44} color="#CBD5E1" style={{ marginBottom: 8 }} />
+                  <Text style={styles.emptyCardTitle}>No Batchmates Found</Text>
+                  <Text style={styles.emptyCardSubtitle}>No registered records found for Batch {selectedBatch}</Text>
+                </View>
+              ) : (
+                filteredList.slice(0, entriesPerPage).map((member) => {
+                  const isExpanded = !!expandedRows[member.id];
+                  const selfUser = isCurrentUser(member);
+
+                  return (
+                    <View key={member.id} style={styles.batchmateCard}>
+                      {/* Top Header Row */}
+                      <View style={styles.cardHeaderRow}>
+                        {member.avatar ? (
+                          <Image source={member.avatar} style={styles.cardAvatar} resizeMode="cover" />
+                        ) : (
+                          <View style={[styles.cardAvatarFallback, { backgroundColor: getAvatarColor(member.name) }]}>
+                            <Text style={styles.avatarFallbackText}>{getInitials(member.name)}</Text>
+                          </View>
+                        )}
+
+                        <View style={styles.cardHeaderInfo}>
+                          <View style={styles.nameBadgeRow}>
+                            <Text style={styles.memberNameText}>{member.name}</Text>
+                            {selfUser && (
+                              <View style={styles.selfBadgePill}>
+                                <Text style={styles.selfBadgeText}>YOU</Text>
+                              </View>
+                            )}
+                          </View>
+
+                          <View style={styles.cardPillsRow}>
+                            <View style={styles.batchBadge}>
+                              <Text style={styles.batchBadgeText}>Batch {member.batch}</Text>
+                            </View>
+                            <View style={styles.passingYearBadge}>
+                              <Text style={styles.passingYearBadgeText}>Pass {member.passingYear}</Text>
+                            </View>
+                          </View>
+                        </View>
+
+                        {/* Expand Button */}
+                        <TouchableOpacity
+                          style={[styles.expandToggleBtn, isExpanded && styles.expandToggleBtnActive]}
+                          onPress={() => toggleExpand(member.id)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons
+                            name={isExpanded ? 'remove' : 'add'}
+                            size={18}
+                            color={isExpanded ? '#0B3B82' : '#64748B'}
+                          />
+                        </TouchableOpacity>
+                      </View>
+
+                      {/* Primary Contact Details */}
+                      <View style={styles.contactDetailsBox}>
+                        <TouchableOpacity
+                          style={styles.contactLine}
+                          onPress={() => handleEmail(member)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="mail-outline" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
+                          <Text style={styles.contactText} numberOfLines={1}>
+                            {member.email || 'No email provided'}
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={styles.contactLine}
+                          onPress={() => handleCall(member)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="call-outline" size={14} color="#16A34A" style={{ marginRight: 6 }} />
+                          <Text style={[styles.contactText, { color: '#0F172A', fontWeight: '600' }]} numberOfLines={1}>
+                            {member.mobile || 'No contact number'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      {/* Expanded "Other Details" Section */}
+                      {isExpanded && (
+                        <View style={styles.expandedDetailsContainer}>
+                          <View style={styles.detailItemRow}>
+                            <Ionicons name="school-outline" size={14} color="#0B3B82" style={styles.detailIcon} />
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.detailLabel}>Discipline & Degree</Text>
+                              <Text style={styles.detailValue}>{member.degree || 'Forestry'}</Text>
+                            </View>
+                          </View>
+
+                          <View style={styles.detailItemRow}>
+                            <Ionicons name="business-outline" size={14} color="#0B3B82" style={styles.detailIcon} />
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.detailLabel}>Campus / College</Text>
+                              <Text style={styles.detailValue}>{member.college}</Text>
+                            </View>
+                          </View>
+
+                          {member.company ? (
+                            <View style={styles.detailItemRow}>
+                              <Ionicons name="briefcase-outline" size={14} color="#0B3B82" style={styles.detailIcon} />
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.detailLabel}>Organization</Text>
+                                <Text style={styles.detailValue}>{member.company}</Text>
+                              </View>
+                            </View>
+                          ) : null}
+
+                          {member.designation ? (
+                            <View style={styles.detailItemRow}>
+                              <Ionicons name="ribbon-outline" size={14} color="#0B3B82" style={styles.detailIcon} />
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.detailLabel}>Designation</Text>
+                                <Text style={styles.detailValue}>{member.designation}</Text>
+                              </View>
+                            </View>
+                          ) : null}
+
+                          {member.city ? (
+                            <View style={styles.detailItemRow}>
+                              <Ionicons name="location-outline" size={14} color="#0B3B82" style={styles.detailIcon} />
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.detailLabel}>Location</Text>
+                                <Text style={styles.detailValue}>{member.city}</Text>
+                              </View>
+                            </View>
+                          ) : null}
+                        </View>
+                      )}
+
+                      {/* Action Buttons Row */}
+                      <View style={styles.cardActionRow}>
+                        <TouchableOpacity
+                          style={[styles.actionIconCircle, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}
+                          onPress={() => handleCall(member)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="call" size={16} color="#16A34A" />
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.actionIconCircle, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}
+                          onPress={() => handleEmail(member)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="mail" size={16} color="#0B3B82" />
+                        </TouchableOpacity>
+
+                        {/* Chat button (hidden for self) */}
+                        {!selfUser && (
+                          <TouchableOpacity
+                            style={[styles.actionIconCircle, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE' }]}
+                            onPress={() => handleChat(member)}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons name="chatbubble-ellipses" size={16} color="#7C3AED" />
+                          </TouchableOpacity>
+                        )}
+
+                        <TouchableOpacity
+                          style={[styles.actionIconCircle, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}
+                          onPress={() => handleViewProfile(member)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="eye" size={16} color="#475569" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </View>
+          ) : (
+            /* TABLE VIEW (HORIZONTAL SCROLL LIKE WEB) */
+            <>
+              <View style={styles.scrollHintBadge}>
+                <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
+                <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
+              </View>
+
               <ScrollView
                 horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.batchesPillsRow}
+                showsHorizontalScrollIndicator={true}
+                persistentScrollbar={true}
+                contentContainerStyle={styles.horizontalTableScroll}
               >
-                {availableBatches.map((year) => {
-                  const isActive = selectedBatch === year;
-                  const isUserBatch = user?.batch === year;
-                  return (
-                    <TouchableOpacity
-                      key={year}
-                      style={[
-                        styles.batchPill,
-                        isActive && styles.batchPillActive,
-                        isUserBatch && !isActive && styles.batchPillMyBatch,
-                      ]}
-                      onPress={() => setSelectedBatch(year)}
-                      activeOpacity={0.8}
-                    >
-                      <Ionicons
-                        name="school"
-                        size={12}
-                        color={isActive ? '#FFFFFF' : '#0B3B82'}
-                        style={{ marginRight: 5 }}
-                      />
-                      <Text
-                        style={[
-                          styles.batchPillText,
-                          isActive && styles.batchPillTextActive,
-                        ]}
-                      >
-                        Batch {year}
-                      </Text>
-                      {isUserBatch && (
-                        <View style={[styles.myBatchIndicator, isActive && styles.myBatchIndicatorActive]}>
-                          <Text style={[styles.myBatchIndicatorText, isActive && styles.myBatchIndicatorTextActive]}>
-                            YOU
-                          </Text>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              {/* Search Bar for Members */}
-              <View style={styles.searchBar}>
-                <Ionicons name="search" size={16} color="#64748B" style={{ marginRight: 8 }} />
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder={`Search alumni in Batch ${selectedBatch}...`}
-                  placeholderTextColor="#94A3B8"
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                />
-                {searchQuery ? (
-                  <TouchableOpacity onPress={() => setSearchQuery('')}>
-                    <Ionicons name="close-circle" size={16} color="#94A3B8" />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              {/* Active Batch Summary Header */}
-              <View style={styles.batchSummaryRow}>
-                <Text style={styles.batchSummaryHeading}>
-                  Batch {selectedBatch} Alumni
-                </Text>
-                <View style={styles.memberCountBadge}>
-                  <Text style={styles.memberCountText}>
-                    {currentBatchMembers.length} {currentBatchMembers.length === 1 ? 'Member' : 'Members'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* ========================================================
-                4. ALUMNI CARDS GRID (1:1 Match to Screenshot 2)
-                Square placeholder image / photo, Name, "Batch YYYY"
-                ======================================================== */}
-            {currentBatchMembers.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <View style={styles.emptyIconBox}>
-                  <Ionicons name="people-outline" size={36} color="#94A3B8" />
-                </View>
-                <Text style={styles.emptyTitle}>No Alumni Found</Text>
-                <Text style={styles.emptySubtitle}>
-                  {searchQuery
-                    ? `No matching alumni found for "${searchQuery}" in Batch ${selectedBatch}.`
-                    : `No alumni records currently registered for Batch ${selectedBatch}.`}
-                </Text>
-                <TouchableOpacity
-                  style={styles.inviteBtn}
-                  activeOpacity={0.85}
-                  onPress={() => router.push('/invite-alumni')}
-                >
-                  <Ionicons name="paper-plane-outline" size={15} color="#0B3B82" style={{ marginRight: 6 }} />
-                  <Text style={styles.inviteBtnText}>Invite Batchmates to Join</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View style={styles.alumniGrid}>
-                {currentBatchMembers.map((member) => (
-                  <View key={member.id} style={styles.alumniCard}>
-                    {/* Placeholder image box matching web screenshot 2 */}
-                    <View style={styles.photoContainer}>
-                      {member.avatar ? (
-                        typeof member.avatar === 'string' ? (
-                          <Image
-                            source={{ uri: member.avatar }}
-                            style={styles.avatarImage}
-                            resizeMode="cover"
-                          />
-                        ) : (
-                          <Image
-                            source={member.avatar}
-                            style={styles.avatarImage}
-                            resizeMode="cover"
-                          />
-                        )
-                      ) : (
-                        /* Web Screenshot 2 Image Placeholder */
-                        <View style={styles.photoPlaceholder}>
-                          <Ionicons name="image-outline" size={48} color="#CBD5E1" />
-                        </View>
-                      )}
-                    </View>
-
-                    {/* Member Details */}
-                    <View style={styles.cardInfo}>
-                      <Text style={styles.memberName} numberOfLines={1}>
-                        {member.name}
-                      </Text>
-                      <Text style={styles.memberBatch} numberOfLines={1}>
-                        {member.batch}
-                      </Text>
-
-                      {member.degree && (
-                        <Text style={styles.memberDegree} numberOfLines={1}>
-                          {member.degree}
-                        </Text>
-                      )}
-                    </View>
+                <View style={styles.tableInnerWrapper}>
+                  {/* Table Header Row */}
+                  <View style={styles.tableHeaderRow}>
+                    <Text style={[styles.tableHeaderCell, { width: 44, textAlign: 'center' }]}>+/-</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 55, textAlign: 'center' }]}>Photo</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 170 }]}>FULL NAME</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 90, textAlign: 'center' }]}>BATCH</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 110, textAlign: 'center' }]}>PASSING YEAR</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 200 }]}>EMAIL ID</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 130 }]}>MOBILE NO.</Text>
+                    <Text style={[styles.tableHeaderCell, { width: 160, textAlign: 'center' }]}>ACTION</Text>
                   </View>
-                ))}
-              </View>
-            )}
-          </>
-        )}
+
+                  {/* Table Body */}
+                  {filteredList.length === 0 ? (
+                    <View style={styles.emptyTableStateRow}>
+                      <Text style={styles.emptyTableText}>No data available in table</Text>
+                    </View>
+                  ) : (
+                    filteredList.slice(0, entriesPerPage).map((member, index) => {
+                      const isExpanded = !!expandedRows[member.id];
+                      const selfUser = isCurrentUser(member);
+
+                      return (
+                        <React.Fragment key={member.id}>
+                          <View
+                            style={[
+                              styles.tableDataRow,
+                              index % 2 === 1 && styles.tableDataRowEven,
+                            ]}
+                          >
+                            {/* Expand (+) Button */}
+                            <View style={[styles.tableDataCell, { width: 44, alignItems: 'center' }]}>
+                              <TouchableOpacity
+                                style={[styles.tableExpandCircle, isExpanded && styles.tableExpandCircleActive]}
+                                onPress={() => toggleExpand(member.id)}
+                                activeOpacity={0.7}
+                              >
+                                <Ionicons
+                                  name={isExpanded ? 'remove' : 'add'}
+                                  size={14}
+                                  color={isExpanded ? '#0B3B82' : '#64748B'}
+                                />
+                              </TouchableOpacity>
+                            </View>
+
+                            {/* Photo / Avatar */}
+                            <View style={[styles.tableDataCell, { width: 55, alignItems: 'center' }]}>
+                              {member.avatar ? (
+                                <Image source={member.avatar} style={styles.tableAvatarImg} resizeMode="cover" />
+                              ) : (
+                                <View style={[styles.tableAvatarFallback, { backgroundColor: getAvatarColor(member.name) }]}>
+                                  <Text style={styles.tableAvatarText}>{getInitials(member.name)}</Text>
+                                </View>
+                              )}
+                            </View>
+
+                            {/* Full Name */}
+                            <View style={[styles.tableDataCell, { width: 170 }]}>
+                              <Text style={styles.tableFullNameText} numberOfLines={1}>
+                                {member.name}
+                              </Text>
+                              {selfUser && (
+                                <View style={styles.selfTableBadge}>
+                                  <Text style={styles.selfTableBadgeText}>YOU</Text>
+                                </View>
+                              )}
+                            </View>
+
+                            {/* Batch */}
+                            <View style={[styles.tableDataCell, { width: 90, alignItems: 'center' }]}>
+                              <Text style={styles.tableBatchText}>{member.batch}</Text>
+                            </View>
+
+                            {/* Passing Year */}
+                            <View style={[styles.tableDataCell, { width: 110, alignItems: 'center' }]}>
+                              <Text style={styles.tablePassingYearText}>{member.passingYear}</Text>
+                            </View>
+
+                            {/* Email ID */}
+                            <View style={[styles.tableDataCell, { width: 200 }]}>
+                              <TouchableOpacity onPress={() => handleEmail(member)}>
+                                <Text style={styles.tableEmailText} numberOfLines={1}>
+                                  {member.email || '-'}
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+
+                            {/* Mobile No. */}
+                            <View style={[styles.tableDataCell, { width: 130 }]}>
+                              <TouchableOpacity onPress={() => handleCall(member)}>
+                                <Text style={styles.tableMobileText} numberOfLines={1}>
+                                  {member.mobile || '-'}
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+
+                            {/* Actions */}
+                            <View style={[styles.tableDataCell, { width: 160, flexDirection: 'row', justifyContent: 'center', gap: 6 }]}>
+                              <TouchableOpacity
+                                style={[styles.tableActionIconBtn, { backgroundColor: '#DCFCE7' }]}
+                                onPress={() => handleCall(member)}
+                                activeOpacity={0.7}
+                              >
+                                <Ionicons name="call" size={14} color="#16A34A" />
+                              </TouchableOpacity>
+
+                              <TouchableOpacity
+                                style={[styles.tableActionIconBtn, { backgroundColor: '#EFF6FF' }]}
+                                onPress={() => handleEmail(member)}
+                                activeOpacity={0.7}
+                              >
+                                <Ionicons name="mail" size={14} color="#0B3B82" />
+                              </TouchableOpacity>
+
+                              {!selfUser && (
+                                <TouchableOpacity
+                                  style={[styles.tableActionIconBtn, { backgroundColor: '#F5F3FF' }]}
+                                  onPress={() => handleChat(member)}
+                                  activeOpacity={0.7}
+                                >
+                                  <Ionicons name="chatbubble-ellipses" size={14} color="#7C3AED" />
+                                </TouchableOpacity>
+                              )}
+
+                              <TouchableOpacity
+                                style={[styles.tableActionIconBtn, { backgroundColor: '#F8FAFC' }]}
+                                onPress={() => handleViewProfile(member)}
+                                activeOpacity={0.7}
+                              >
+                                <Ionicons name="eye" size={14} color="#475569" />
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+
+                          {/* Expanded Table Row */}
+                          {isExpanded && (
+                            <View style={styles.tableExpandedDetailsRow}>
+                              <View style={styles.tableExpandedContent}>
+                                <Text style={styles.tableExpandedItem}>
+                                  <Text style={styles.tableExpandedItemLabel}>Discipline: </Text>
+                                  {member.degree}
+                                </Text>
+                                <Text style={styles.tableExpandedItem}>
+                                  <Text style={styles.tableExpandedItemLabel}>Campus: </Text>
+                                  {member.college}
+                                </Text>
+                                {member.company ? (
+                                  <Text style={styles.tableExpandedItem}>
+                                    <Text style={styles.tableExpandedItemLabel}>Organization: </Text>
+                                    {member.company}
+                                  </Text>
+                                ) : null}
+                                {member.designation ? (
+                                  <Text style={styles.tableExpandedItem}>
+                                    <Text style={styles.tableExpandedItemLabel}>Designation: </Text>
+                                    {member.designation}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </View>
+                          )}
+                        </React.Fragment>
+                      );
+                    })
+                  )}
+                </View>
+              </ScrollView>
+            </>
+          )}
+
+          {/* TABLE FOOTER / SHOWING ENTRIES */}
+          <View style={styles.tableFooterRow}>
+            <Text style={styles.showingEntriesText}>
+              Showing {filteredList.length === 0 ? 0 : 1} to{' '}
+              {Math.min(filteredList.length, entriesPerPage)} of {filteredList.length} entries
+            </Text>
+
+            <View style={styles.paginationRow}>
+              <TouchableOpacity
+                style={[styles.pageNavBtn, styles.pageNavBtnDisabled]}
+                disabled
+              >
+                <Text style={styles.pageNavBtnText}>«</Text>
+              </TouchableOpacity>
+
+              {filteredList.length > 0 && (
+                <TouchableOpacity style={[styles.pageNavBtn, styles.pageNavBtnActive]}>
+                  <Text style={[styles.pageNavBtnText, styles.pageNavBtnTextActive]}>1</Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                style={[styles.pageNavBtn, styles.pageNavBtnDisabled]}
+                disabled
+              >
+                <Text style={styles.pageNavBtnText}>»</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -317,45 +802,45 @@ export default function AllBatchmatesScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1F5F9',
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md,
-    paddingBottom: 10,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(11, 59, 130, 0.08)',
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    backgroundColor: '#071D3F',
   },
   backButton: {
     width: 38,
     height: 38,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navBarTitleContainer: {
+  topBarCenter: {
     alignItems: 'center',
   },
-  navBarBadge: {
-    fontSize: 9.5,
+  topBarTitle: {
+    fontSize: 10,
     fontWeight: '800',
-    color: '#0B3B82',
-    letterSpacing: 0.6,
+    color: '#F7D58B',
+    letterSpacing: 1,
   },
-  navBarTitle: {
-    fontSize: 15,
+  topBarSubtitle: {
+    fontSize: 14,
     fontWeight: '800',
-    color: '#071D3F',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+    marginTop: 2,
   },
-  homeShortcutButton: {
+  topBarActionBtn: {
     width: 38,
     height: 38,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -364,161 +849,57 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 30,
+    paddingHorizontal: 14,
+    paddingTop: 16,
   },
 
-  /* HERO SECTION (1:1 Web Banner Match) */
-  heroWrapper: {
-    marginBottom: SPACING.md,
-  },
-  heroSection: {
-    paddingVertical: 36,
-    paddingHorizontal: SPACING.lg,
-    position: 'relative',
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroBackdropPattern: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.08,
-    backgroundColor: '#FFFFFF',
-  },
-  heroContent: {
-    alignItems: 'center',
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
-    marginBottom: 6,
-    textAlign: 'center',
-  },
-  breadcrumbRow: {
+  /* PAGE HEADER */
+  pageHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
-  breadcrumbLink: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#E2E8F0',
-  },
-  breadcrumbSeparator: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginHorizontal: 6,
-  },
-  breadcrumbActive: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#22C55E', // Green accent matching web screenshot
-  },
-
-  /* AUTH LOCK CARD */
-  authLockCard: {
-    margin: SPACING.lg,
-    padding: 24,
-    backgroundColor: '#FFFFFF',
-    borderRadius: RADIUS.lg,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...SHADOWS.small,
-  },
-  lockIconBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  lockTitle: {
-    fontSize: 18,
+  pageTitle: {
+    fontSize: 19,
     fontWeight: '800',
-    color: '#071D3F',
-    marginBottom: 8,
+    color: '#0F172A',
   },
-  lockSubtitle: {
-    fontSize: 13,
+  pageSubtitle: {
+    fontSize: 11,
     color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 20,
+    marginTop: 2,
   },
-  loginCtaBtn: {
+  findAlumniBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: '#0B3B82',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: RADIUS.md,
-    ...SHADOWS.small,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    elevation: 2,
   },
-  loginCtaText: {
-    fontSize: 14,
+  findAlumniBtnText: {
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#FFFFFF',
   },
 
   /* BATCH SELECTOR */
-  batchSelectorSection: {
-    paddingHorizontal: SPACING.md,
-    marginBottom: SPACING.md,
-  },
-  loggedInUserBatchPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: RADIUS.md,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+  batchSelectorContainer: {
     marginBottom: 14,
   },
-  userDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#22C55E',
-    marginRight: 8,
-  },
-  userBatchText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#1E3A8A',
-  },
-  userBatchHighlight: {
-    fontWeight: '800',
-  },
-  switchMyBatchBtn: {
-    backgroundColor: '#1E3A8A',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-  },
-  switchMyBatchText: {
-    fontSize: 11,
+  batchSelectorLabel: {
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#FFFFFF',
-  },
-
-  selectBatchLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#64748B',
-    marginBottom: 8,
+    color: '#475569',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
+    marginBottom: 6,
   },
-  batchesPillsRow: {
-    flexDirection: 'row',
+  batchPillsScroll: {
     gap: 8,
-    paddingBottom: 10,
+    paddingVertical: 2,
   },
   batchPill: {
     flexDirection: 'row',
@@ -526,195 +907,549 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#CBD5E1',
-    borderRadius: RADIUS.full,
+    borderRadius: 20,
     paddingVertical: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
   },
   batchPillActive: {
     backgroundColor: '#0B3B82',
     borderColor: '#0B3B82',
   },
-  batchPillMyBatch: {
+  batchPillUserBatch: {
     borderColor: '#3B82F6',
-    backgroundColor: '#F0F9FF',
+    backgroundColor: '#EFF6FF',
   },
   batchPillText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#0B3B82',
   },
   batchPillTextActive: {
     color: '#FFFFFF',
   },
-  myBatchIndicator: {
+  youBadge: {
     backgroundColor: '#DBEAFE',
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
-    marginLeft: 6,
+    marginLeft: 5,
   },
-  myBatchIndicatorActive: {
+  youBadgeActive: {
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
-  myBatchIndicatorText: {
+  youBadgeText: {
     fontSize: 8.5,
     fontWeight: '800',
     color: '#1E40AF',
   },
-  myBatchIndicatorTextActive: {
+  youBadgeTextActive: {
     color: '#FFFFFF',
   },
 
-  /* SEARCH BAR */
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  /* CARD CONTAINER */
+  cardContainer: {
     backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginTop: 4,
-    marginBottom: 14,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+  },
+
+  /* CONTROLS ROW */
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 12,
+  },
+  searchBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    height: 38,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#071D3F',
+    color: '#0F172A',
     padding: 0,
   },
-
-  batchSummaryRow: {
+  entriesWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
+    gap: 6,
   },
-  batchSummaryHeading: {
+  entriesLabel: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  entriesSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    height: 34,
+    gap: 4,
+    backgroundColor: '#F8FAFC',
+  },
+  entriesValue: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  entriesDropdownMenu: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    paddingVertical: 4,
+    marginBottom: 10,
+    elevation: 4,
+  },
+  entriesOption: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  entriesOptionActive: {
+    backgroundColor: '#EFF6FF',
+  },
+  entriesOptionText: {
+    fontSize: 12.5,
+    color: '#334155',
+  },
+  entriesOptionTextActive: {
+    color: '#0B3B82',
+    fontWeight: '700',
+  },
+
+  /* VIEW TOGGLE */
+  viewToggleContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 8,
+    padding: 3,
+    marginBottom: 14,
+  },
+  viewToggleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  viewToggleBtnActive: {
+    backgroundColor: '#FFFFFF',
+    elevation: 1,
+  },
+  viewToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  viewToggleTextActive: {
+    color: '#0B3B82',
+    fontWeight: '700',
+  },
+
+  /* CARDS LIST */
+  cardsListContainer: {
+    gap: 12,
+  },
+  batchmateCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 12,
+    elevation: 1,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cardAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
+  cardAvatarFallback: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarFallbackText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#071D3F',
+    color: '#FFFFFF',
   },
-  memberCountBadge: {
-    backgroundColor: '#E2E8F0',
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 12,
+  cardHeaderInfo: {
+    flex: 1,
+    marginLeft: 10,
   },
-  memberCountText: {
+  nameBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  memberNameText: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  selfBadgePill: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  selfBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#1E40AF',
+  },
+  cardPillsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+  },
+  batchBadge: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  batchBadgeText: {
     fontSize: 11,
     fontWeight: '700',
+    color: '#0B3B82',
+  },
+  passingYearBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  passingYearBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  expandToggleBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+  },
+  expandToggleBtnActive: {
+    borderColor: '#0B3B82',
+    backgroundColor: '#EFF6FF',
+  },
+
+  /* CONTACT DETAILS BOX */
+  contactDetailsBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 10,
+    gap: 4,
+  },
+  contactLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  contactText: {
+    fontSize: 12,
     color: '#475569',
   },
 
-  /* ALUMNI CARDS GRID (Screenshot 2 Match) */
-  alumniGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: SPACING.md,
-    gap: 12,
-  },
-  alumniCard: {
-    width: (SCREEN_WIDTH - SPACING.md * 2 - 12) / 2,
-    backgroundColor: '#FFFFFF',
-    borderRadius: RADIUS.lg,
+  /* EXPANDED DETAILS */
+  expandedDetailsContainer: {
+    backgroundColor: '#F0F9FF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    overflow: 'hidden',
-    ...SHADOWS.small,
+    borderColor: '#BAE6FD',
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 8,
+    gap: 6,
   },
-  photoContainer: {
-    width: '100%',
-    aspectRatio: 1,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
+  detailItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
   },
-  photoPlaceholder: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
+  detailIcon: {
+    marginRight: 6,
+    marginTop: 2,
   },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-  },
-  cardInfo: {
-    padding: 12,
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-  memberName: {
-    fontSize: 14,
+  detailLabel: {
+    fontSize: 10,
     fontWeight: '700',
-    color: '#071D3F',
-    marginBottom: 3,
-    textAlign: 'center',
+    color: '#0284C7',
+    textTransform: 'uppercase',
   },
-  memberBatch: {
+  detailValue: {
     fontSize: 12,
-    fontWeight: '500',
-    color: '#64748B',
-    textAlign: 'center',
-  },
-  memberDegree: {
-    fontSize: 10.5,
-    fontWeight: '500',
-    color: '#94A3B8',
-    marginTop: 3,
-    textAlign: 'center',
+    fontWeight: '600',
+    color: '#0F172A',
+    marginTop: 1,
   },
 
-  /* EMPTY STATE */
-  emptyContainer: {
-    margin: SPACING.md,
-    padding: 30,
-    backgroundColor: '#FFFFFF',
-    borderRadius: RADIUS.lg,
+  /* CARD ACTION ROW */
+  cardActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  actionIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyIconBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#071D3F',
-    marginBottom: 6,
-  },
-  emptySubtitle: {
-    fontSize: 12.5,
-    color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 16,
-  },
-  inviteBtn: {
+
+  /* TABLE VIEW STYLES */
+  scrollHintBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    paddingVertical: 9,
-    paddingHorizontal: 16,
-    borderRadius: RADIUS.md,
+    paddingVertical: 5,
+    borderRadius: 6,
+    marginBottom: 8,
   },
-  inviteBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+  scrollHintText: {
+    fontSize: 11,
+    fontWeight: '600',
     color: '#0B3B82',
+  },
+  horizontalTableScroll: {
+    paddingBottom: 6,
+  },
+  tableInnerWrapper: {
+    minWidth: 960,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  tableHeaderRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  tableHeaderCell: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#334155',
+    letterSpacing: 0.5,
+  },
+  tableDataRow: {
+    flexDirection: 'row',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  tableDataRowEven: {
+    backgroundColor: '#FAFCFF',
+  },
+  tableDataCell: {
+    paddingHorizontal: 4,
+  },
+  tableExpandCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+  },
+  tableExpandCircleActive: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#0B3B82',
+  },
+  tableAvatarImg: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  tableAvatarFallback: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tableAvatarText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  tableFullNameText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  selfTableBadge: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 3,
+    alignSelf: 'flex-start',
+    marginTop: 2,
+  },
+  selfTableBadgeText: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#1E40AF',
+  },
+  tableBatchText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  tablePassingYearText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  tableEmailText: {
+    fontSize: 12,
+    color: '#0B3B82',
+  },
+  tableMobileText: {
+    fontSize: 12,
+    color: '#0F172A',
+    fontWeight: '500',
+  },
+  tableActionIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  /* TABLE EXPANDED DETAILS ROW */
+  tableExpandedDetailsRow: {
+    backgroundColor: '#F0F9FF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#BAE6FD',
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+  },
+  tableExpandedContent: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+  },
+  tableExpandedItem: {
+    fontSize: 11.5,
+    color: '#0F172A',
+  },
+  tableExpandedItemLabel: {
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+
+  /* EMPTY STATES */
+  emptyCardState: {
+    paddingVertical: 30,
+    alignItems: 'center',
+  },
+  emptyCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  emptyCardSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  emptyTableStateRow: {
+    paddingVertical: 30,
+    alignItems: 'center',
+  },
+  emptyTableText: {
+    fontSize: 13,
+    color: '#64748B',
+  },
+
+  /* TABLE FOOTER */
+  tableFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingTop: 8,
+  },
+  showingEntriesText: {
+    fontSize: 11.5,
+    color: '#64748B',
+  },
+  paginationRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  pageNavBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  pageNavBtnActive: {
+    backgroundColor: '#0B3B82',
+    borderColor: '#0B3B82',
+  },
+  pageNavBtnDisabled: {
+    opacity: 0.5,
+    backgroundColor: '#F8FAFC',
+  },
+  pageNavBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  pageNavBtnTextActive: {
+    color: '#FFFFFF',
   },
 });

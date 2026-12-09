@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
   Linking,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,6 +25,7 @@ import { UNIVERSITY_INFO } from '../../constants/mockData';
 import { NEWS_PAGE_DATA } from '../../constants/newsData';
 import NewsTabsBar from '../../components/news/NewsTabsBar';
 import AppHeaderBar from '../../components/common/AppHeaderBar';
+import { newsNoticeApi } from '../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -33,32 +36,105 @@ export default function NewsHubScreen() {
 
   const [activeTab, setActiveTab] = useState('news'); // 'news' | 'notices'
   const [searchQuery, setSearchQuery] = useState('');
+  const [liveNews, setLiveNews] = useState([]);
+  const [liveNotices, setLiveNotices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const { hero, featuredNews, newsList, noticeHero, noticesList } = NEWS_PAGE_DATA;
+  const { hero, noticeHero } = NEWS_PAGE_DATA;
+
+  const fetchNewsAndNotices = async () => {
+    try {
+      const [newsRes, noticeRes] = await Promise.all([
+        newsNoticeApi.getNews().catch(() => null),
+        newsNoticeApi.getNotices().catch(() => null),
+      ]);
+
+      if (newsRes?.data) {
+        const raw = Array.isArray(newsRes.data) ? newsRes.data : (newsRes.data.data || []);
+        const mapped = raw.map((item) => {
+          const d = item.created_at ? new Date(item.created_at) : new Date();
+          return {
+            id: item.id,
+            title: item.title || 'University News',
+            summary: item.details ? item.details.replace(/<[^>]*>/g, '').substring(0, 160) + '...' : '',
+            description: item.details ? item.details.replace(/<[^>]*>/g, '').substring(0, 120) + '...' : '',
+            category: item.category?.name || item.category || 'Gazette',
+            day: String(d.getDate()).padStart(2, '0'),
+            month: d.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+            date: d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+            image: (typeof item.image === 'string' && item.image.startsWith('http'))
+              ? { uri: item.image }
+              : require('../../../assets/icon.png'),
+            actionText: 'Read Full Story',
+          };
+        });
+        setLiveNews(mapped);
+      } else {
+        setLiveNews([]);
+      }
+
+      if (noticeRes?.data) {
+        const raw = Array.isArray(noticeRes.data) ? noticeRes.data : (noticeRes.data.data || []);
+        const mapped = raw.map((n) => {
+          const d = n.created_at ? new Date(n.created_at) : new Date();
+          return {
+            id: n.id,
+            title: n.title || 'Administrative Notice',
+            refNo: `VCSG/REG/${n.id}/2026`,
+            category: n.category?.name || n.category || 'General Administration',
+            date: d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+            urgent: n.status === 1,
+            details: n.details ? n.details.replace(/<[^>]*>/g, '') : '',
+            description: n.details ? n.details.replace(/<[^>]*>/g, '') : '',
+            tagType: n.image ? 'attachment' : 'official',
+            tagText: n.image ? 'Attachment Available' : 'Official Circular',
+          };
+        });
+        setLiveNotices(mapped);
+      } else {
+        setLiveNotices([]);
+      }
+    } catch (err) {
+      console.warn('Failed to load news & notices:', err);
+      setLiveNews([]);
+      setLiveNotices([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchNewsAndNotices();
+  }, []);
+
+  const newsSource = liveNews;
+  const noticesSource = liveNotices;
 
   // Filter news based on search query
   const filteredNews = useMemo(() => {
-    if (!searchQuery.trim()) return newsList;
+    if (!searchQuery.trim()) return newsSource;
     const q = searchQuery.toLowerCase();
-    return newsList.filter(
+    return newsSource.filter(
       (item) =>
         item.title.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q)
     );
-  }, [searchQuery, newsList]);
+  }, [searchQuery, newsSource]);
 
   // Filter notices based on search query
   const filteredNotices = useMemo(() => {
-    if (!searchQuery.trim()) return noticesList;
+    if (!searchQuery.trim()) return noticesSource;
     const q = searchQuery.toLowerCase();
-    return noticesList.filter(
+    return noticesSource.filter(
       (item) =>
         item.title.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
-        item.refNo.toLowerCase().includes(q)
+        (item.refNo && item.refNo.toLowerCase().includes(q))
     );
-  }, [searchQuery, noticesList]);
+  }, [searchQuery, noticesSource]);
 
   const handleOpenNewsDetail = (item) => {
     router.push({
@@ -75,7 +151,7 @@ export default function NewsHubScreen() {
   };
 
   const handleNoticeDownload = async (notice) => {
-    const pdfUrl = notice.pdfUrl || 'https://alumni.vcsguuhf.ac.in/storage/uploads/notice/7011743433691.pdf';
+    const pdfUrl = notice.pdfUrl || 'https://alumni.nccfdemo.com/storage/uploads/notice/7011743433691.pdf';
     try {
       const canOpen = await Linking.canOpenURL(pdfUrl);
       if (canOpen) {
@@ -83,7 +159,6 @@ export default function NewsHubScreen() {
         return;
       }
     } catch (e) {
-      // Fallback
     }
     Alert.alert(
       notice.title,
@@ -97,51 +172,55 @@ export default function NewsHubScreen() {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* 1. TOP NAVBAR - IDENTICAL DESIGN TO HOME */}
+      
       <AppHeaderBar />
 
-      {/* 2. SUB-PAGES TAB BAR (NEWS & DISPATCHES vs OFFICIAL NOTICES) */}
+      
       <NewsTabsBar activeTab={activeTab} onSelectTab={setActiveTab} />
 
-      {/* 3. MAIN SCROLLABLE CONTENT */}
+      
       <ScrollView
         ref={scrollViewRef}
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchNewsAndNotices();
+            }}
+            colors={['#0B3B82']}
+          />
+        }
       >
         {activeTab === 'news' ? (
           <>
-            {/* 3A. HERO BANNER - 1:1 MATCH OF WEB PORTAL */}
+            
             <LinearGradient
               colors={['#071D3F', '#0B3B82', '#1558B0']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.heroSection}
             >
-              {/* Badge */}
+              
               <View style={styles.heroBadge}>
                 <Ionicons name="newspaper" size={11} color="#C89933" style={{ marginRight: 5 }} />
                 <Text style={styles.heroBadgeText}>{hero.badge}</Text>
               </View>
 
-              {/* Title with Gold Highlight */}
+              
               <Text style={styles.heroHeading}>
                 {hero.title}{' '}
                 <Text style={styles.heroHeadingHighlight}>{hero.titleHighlight}</Text>
               </Text>
 
-              {/* Lead Subtitle */}
+              
               <Text style={styles.heroLead}>{hero.lead}</Text>
 
-              {/* Breadcrumb */}
-              <View style={styles.breadcrumbRow}>
-                <Ionicons name="home-outline" size={12} color="rgba(255, 255, 255, 0.7)" />
-                <Text style={styles.breadcrumbText}>{hero.breadcrumb}</Text>
-              </View>
-
-              {/* Floating Top Right Card: Latest Dispatch */}
+              
               {hero.latestDispatch && (
                 <TouchableOpacity
                   style={styles.latestDispatchCard}
@@ -167,7 +246,7 @@ export default function NewsHubScreen() {
               )}
             </LinearGradient>
 
-            {/* SEARCH BAR */}
+            
             <View style={styles.searchSection}>
               <View style={styles.searchBar}>
                 <Ionicons name="search" size={17} color="#64748B" style={styles.searchIcon} />
@@ -187,50 +266,50 @@ export default function NewsHubScreen() {
               </View>
             </View>
 
-            {/* 3B. FEATURED NEWS HERO CARD (1:1 Web Portal Featured Card) */}
-            {!searchQuery.trim() && (
+            
+            {!searchQuery.trim() && filteredNews.length > 0 && (
               <View style={styles.featuredSection}>
                 <TouchableOpacity
                   style={styles.featuredCard}
                   activeOpacity={0.92}
-                  onPress={() => handleOpenNewsDetail(featuredNews)}
+                  onPress={() => handleOpenNewsDetail(filteredNews[0])}
                 >
-                  {/* Image with Floating Date Overlay Badge */}
+                  
                   <View style={styles.featuredImageWrap}>
                     <Image
-                      source={featuredNews.image}
+                      source={filteredNews[0].image}
                       style={styles.featuredImage}
                       resizeMode="cover"
                     />
 
-                    {/* Date Badge: White box at top left */}
+                    
                     <View style={styles.dateOverlayBadge}>
-                      <Text style={styles.dateOverlayDay}>{featuredNews.day}</Text>
-                      <Text style={styles.dateOverlayMonth}>{featuredNews.month}</Text>
+                      <Text style={styles.dateOverlayDay}>{filteredNews[0].day}</Text>
+                      <Text style={styles.dateOverlayMonth}>{filteredNews[0].month}</Text>
                     </View>
                   </View>
 
-                  {/* Body Content */}
+                  
                   <View style={styles.featuredBody}>
                     <View style={styles.featuredMetaRow}>
                       <View style={styles.categoryPill}>
-                        <Text style={styles.categoryPillText}>{featuredNews.category}</Text>
+                        <Text style={styles.categoryPillText}>{filteredNews[0].category}</Text>
                       </View>
                       <View style={styles.metaDateRow}>
                         <Ionicons name="calendar-outline" size={13} color="#64748B" style={{ marginRight: 4 }} />
-                        <Text style={styles.metaDateText}>{featuredNews.date}</Text>
+                        <Text style={styles.metaDateText}>{filteredNews[0].date}</Text>
                       </View>
                     </View>
 
-                    <Text style={styles.featuredTitle}>{featuredNews.title}</Text>
+                    <Text style={styles.featuredTitle}>{filteredNews[0].title}</Text>
                     <Text style={styles.featuredSummary} numberOfLines={3}>
-                      {featuredNews.summary}
+                      {filteredNews[0].summary}
                     </Text>
 
                     <TouchableOpacity
                       style={styles.readFullBtn}
                       activeOpacity={0.85}
-                      onPress={() => handleOpenNewsDetail(featuredNews)}
+                      onPress={() => handleOpenNewsDetail(filteredNews[0])}
                     >
                       <Text style={styles.readFullBtnText}>Read Full Story</Text>
                       <Ionicons name="arrow-forward" size={14} color="#FFFFFF" style={{ marginLeft: 6 }} />
@@ -240,7 +319,7 @@ export default function NewsHubScreen() {
               </View>
             )}
 
-            {/* 3C. NEWS GRID LIST */}
+            
             <View style={styles.newsListSection}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>
@@ -252,10 +331,10 @@ export default function NewsHubScreen() {
                 <View style={styles.emptyState}>
                   <Ionicons name="newspaper-outline" size={44} color="#94A3B8" />
                   <Text style={styles.emptyTitle}>No Articles Found</Text>
-                  <Text style={styles.emptySub}>Try searching for another keyword or topic.</Text>
+                  <Text style={styles.emptySub}>No news articles have been published yet.</Text>
                 </View>
               ) : (
-                filteredNews.map((item) => (
+                (searchQuery.trim() ? filteredNews : filteredNews.slice(1)).map((item) => (
                   <TouchableOpacity
                     key={item.id}
                     style={styles.newsCard}
@@ -264,7 +343,7 @@ export default function NewsHubScreen() {
                   >
                     <View style={styles.newsCardImageWrap}>
                       <Image source={item.image} style={styles.newsCardImage} resizeMode="cover" />
-                      {/* Date Badge */}
+                      
                       <View style={styles.dateOverlayBadgeSmall}>
                         <Text style={styles.dateOverlayDaySmall}>{item.day}</Text>
                         <Text style={styles.dateOverlayMonthSmall}>{item.month}</Text>
@@ -303,40 +382,34 @@ export default function NewsHubScreen() {
             </View>
           </>
         ) : (
-          /* 3D. OFFICIAL NOTICES VIEW - 1:1 MATCH OF WEB SCREENSHOT */
+          
           <>
-            {/* HERO BANNER - NOTICE BOARD */}
+            
             <LinearGradient
               colors={['#071D3F', '#0B3B82', '#1558B0']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.heroSection}
             >
-              {/* Badge */}
+              
               <View style={styles.heroBadge}>
                 <Ionicons name="megaphone" size={11} color="#C89933" style={{ marginRight: 5 }} />
                 <Text style={styles.heroBadgeText}>{noticeHero?.badge || 'OFFICIAL GAZETTE & NOTICES'}</Text>
               </View>
 
-              {/* Title with Gold Highlight */}
+              
               <Text style={styles.heroHeading}>
                 {noticeHero?.title || 'Notice'}{' '}
                 <Text style={styles.heroHeadingHighlight}>{noticeHero?.titleHighlight || 'Board'}</Text>
               </Text>
 
-              {/* Lead Subtitle */}
+              
               <Text style={styles.heroLead}>
                 {noticeHero?.lead ||
                   'Authoritative notifications, institutional circulars, academic schedules, and administrative communiqués from Veer Chandra Singh Garhwali UUHF.'}
               </Text>
 
-              {/* Breadcrumb */}
-              <View style={styles.breadcrumbRow}>
-                <Ionicons name="home-outline" size={12} color="rgba(255, 255, 255, 0.7)" />
-                <Text style={styles.breadcrumbText}>Home / News & Notice / Notice Board</Text>
-              </View>
-
-              {/* Floating Top Right Card: Official Circular */}
+              
               {noticeHero?.floatingCard && (
                 <TouchableOpacity
                   style={styles.noticeFloatingCard}
@@ -378,7 +451,7 @@ export default function NewsHubScreen() {
               )}
             </LinearGradient>
 
-            {/* SEARCH BAR */}
+            
             <View style={styles.searchSection}>
               <View style={styles.searchBar}>
                 <Ionicons name="search" size={17} color="#64748B" style={styles.searchIcon} />
@@ -398,7 +471,7 @@ export default function NewsHubScreen() {
               </View>
             </View>
 
-            {/* NOTICES LIST (MATCHING WEB 2-COLUMN / CARD DESIGN) */}
+            
             <View style={styles.noticesGridContainer}>
               {filteredNotices.length === 0 ? (
                 <View style={styles.emptyState}>
@@ -414,32 +487,32 @@ export default function NewsHubScreen() {
                     activeOpacity={0.88}
                     onPress={() => handleOpenNoticeDetail(notice)}
                   >
-                    {/* Top Meta Row */}
+                    
                     <View style={styles.webNoticeTopRow}>
-                      {/* Left: Blue Category Pill */}
+                      
                       <View style={styles.informationBadge}>
                         <Ionicons name="information-circle" size={11} color="#0B3B82" style={{ marginRight: 4 }} />
                         <Text style={styles.informationBadgeText}>{notice.category}</Text>
                       </View>
 
-                      {/* Right: Date with Gold Calendar Icon */}
+                      
                       <View style={styles.webNoticeDateRow}>
                         <Ionicons name="calendar" size={12} color="#F59E0B" style={{ marginRight: 4 }} />
                         <Text style={styles.webNoticeDateText}>{notice.date}</Text>
                       </View>
                     </View>
 
-                    {/* Notice Title */}
+                    
                     <Text style={styles.webNoticeTitle}>{notice.title}</Text>
 
-                    {/* Notice Subtitle */}
+                    
                     <Text style={styles.webNoticeSubtitle} numberOfLines={2}>
                       {notice.subtitle || notice.description}
                     </Text>
 
-                    {/* Bottom Action & Tag Row */}
+                    
                     <View style={styles.webNoticeBottomRow}>
-                      {/* Left: Attachment Available Pill or Authority */}
+                      
                       {notice.tagType === 'attachment' ? (
                         <View style={styles.attachmentPill}>
                           <Ionicons name="attach" size={12} color="#2563EB" style={{ marginRight: 3 }} />
@@ -452,7 +525,7 @@ export default function NewsHubScreen() {
                         </View>
                       )}
 
-                      {/* Right: View Circular Link */}
+                      
                       <TouchableOpacity
                         style={styles.viewCircularLink}
                         onPress={() => handleOpenNoticeDetail(notice)}
@@ -532,7 +605,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
 
-  /* 2. HERO SECTION */
+  
   heroSection: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.xl,
@@ -871,7 +944,7 @@ const styles = StyleSheet.create({
     color: '#0B3B82',
   },
 
-  /* NOTICES SECTION - 1:1 WEB MATCH */
+  
   noticesGridContainer: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.xl,

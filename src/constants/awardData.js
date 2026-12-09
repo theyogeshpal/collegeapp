@@ -1,0 +1,85 @@
+
+export const AWARD_CATEGORIES = [
+  'Alumni Recognition Award',
+  'Merit Award',
+  'Distinguished Service Award',
+  'Lifetime Achievement Award',
+  'Young Alumnus Award',
+];
+
+export const AWARD_BATCHES = [
+  '2025',
+  '2024',
+  '2023',
+  '2022',
+  '2021',
+  '2020',
+  '2019',
+  '2018',
+  '2017',
+  '2016',
+  '2015',
+  '2014',
+  '2013',
+  '2012',
+  '2011',
+  '2010',
+];
+
+export const AWARD_STATUSES = ['Active', 'Inactive'];
+
+export const DEFAULT_AWARDS_LIST = [
+  {
+    id: 'awd-1',
+    name: 'Ruchin Negi',
+    batchName: '2014',
+    categoryName: 'Alumni Recognition Award',
+    designation: 'Start Up',
+    title: 'Founder of Garden Galaxy',
+    description:
+      'Founder of Garden Galaxy at Dehradun. Garden Galaxy provides plants of different types such as bonsai, terenium & other ornamental plants. Also conduct on line workshop in this area.',
+    status: 'Active',
+    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
+    slug: 'ruchin-negi-alumni-recognition',
+    organization: 'Garden Galaxy, Dehradun',
+  },
+  {
+    id: 'awd-2',
+    name: 'Dr. Baishali Mishra',
+    batchName: '2012',
+    categoryName: 'Merit Award',
+    designation: 'Assistant professor',
+    title: 'Excellence in Agricultural Teaching & Research',
+    description: 'VCSG UUHF, Bharsar',
+    status: 'Active',
+    image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
+    slug: 'dr-baishali-mishra-merit-award',
+    organization: 'VCSG UUHF, Bharsar',
+  },
+  {
+    id: 'awd-3',
+    name: 'Dr. Purnita Raturi',
+    batchName: '2013',
+    categoryName: 'Alumni Recognition Award',
+    designation: 'Assistant Horticulture',
+    title: 'Public Service in Hill Horticulture',
+    description: 'Government of Uttarakhand',
+    status: 'Active',
+    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+    slug: 'dr-purnita-raturi-alumni-recognition',
+    organization: 'Government of Uttarakhand',
+  },
+  {
+    id: 'awd-4',
+    name: 'Dr. Virendra Rawat',
+    batchName: '2010',
+    categoryName: 'Distinguished Service Award',
+    designation: 'Senior Forest Conservator',
+    title: 'Forest Conservation & Watershed Management',
+    description: 'Uttarakhand State Forest Directorate',
+    status: 'Active',
+    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+    slug: 'dr-virendra-rawat-distinguished-service',
+    organization: 'State Forest Directorate',
+  },
+];

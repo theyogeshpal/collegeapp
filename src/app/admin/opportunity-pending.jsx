@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,24 +15,89 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PENDING_SHARE_OPPORTUNITIES } from '../../constants/opportunitiesData';
+import { adminDashboardApi } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import {
+  mapJobCategory,
+  mapEmployeeStatus,
+  formatDeadlineDate,
+} from '../../constants/opportunitiesData';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function PendingOpportunitiesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
 
   const topInset = Math.max(
     insets.top,
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [pendingList, setPendingList] = useState(PENDING_SHARE_OPPORTUNITIES);
+  // Access Control: Block non-admin alumni members
+  if (!user?.isAdmin) {
+    return (
+      <View style={[styles.screen, { paddingTop: topInset, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }]}>
+        <View style={styles.restrictedCard}>
+          <View style={styles.restrictedIconBox}>
+            <Ionicons name="lock-closed" size={38} color="#DC2626" />
+          </View>
+          <Text style={styles.restrictedTitle}>Access Restricted</Text>
+          <Text style={styles.restrictedDesc}>
+            The Pending Share Opportunities queue is exclusively accessible to Administrators. Alumni members can share new opportunities or view existing listings.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.restrictedPrimaryBtn}
+            onPress={() => router.replace('/all-share-opportunities')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="briefcase-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+            <Text style={styles.restrictedPrimaryBtnText}>Go to All Opportunities</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.restrictedSecondaryBtn}
+            onPress={() => router.replace('/admin')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="home-outline" size={18} color="#0B3B82" style={{ marginRight: 8 }} />
+            <Text style={styles.restrictedSecondaryBtnText}>Back to Portal</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const [pendingList, setPendingList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+
+  useEffect(() => {
+    adminDashboardApi.getOpportunityRequests(0).then((res) => {
+      if (res?.success && Array.isArray(res.data)) {
+        const mapped = res.data.map((item, idx) => ({
+          id: String(item.id || `opp-${idx}`),
+          title: item.title || '',
+          company: item.company_name || 'Alumni Enterprise',
+          category: mapJobCategory(item.category, item.job_category),
+          location: item.location || 'Remote / Hybrid',
+          type: mapEmployeeStatus(item.employee_status),
+          salary: item.salary || 'Competitive',
+          deadline: formatDeadlineDate(item.application_deadline),
+          postedBy: item.contact_person || 'Alumni Member',
+          description: item.job_responsibility || item.job_context || '',
+          logo: null,
+        }));
+        setPendingList(mapped);
+      } else {
+        setPendingList([]);
+      }
+    });
+  }, []);
 
   const filteredList = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -54,9 +119,14 @@ export default function PendingOpportunitiesScreen() {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Approve & Publish',
-          onPress: () => {
-            setPendingList((prev) => prev.filter((p) => p.id !== item.id));
-            Alert.alert('Approved!', `"${item.title}" is now active and visible to all alumni and students.`);
+          onPress: async () => {
+            try {
+              await adminDashboardApi.updateOpportunityStatus(item.id, 1);
+              setPendingList((prev) => prev.filter((p) => p.id !== item.id));
+              Alert.alert('Approved!', `"${item.title}" is now active and visible to all alumni and students.`);
+            } catch {
+              Alert.alert('Error', 'Failed to approve opportunity on server.');
+            }
           },
         },
       ]
@@ -72,9 +142,14 @@ export default function PendingOpportunitiesScreen() {
         {
           text: 'Reject Submission',
           style: 'destructive',
-          onPress: () => {
-            setPendingList((prev) => prev.filter((p) => p.id !== item.id));
-            Alert.alert('Rejected', 'The opportunity submission has been rejected.');
+          onPress: async () => {
+            try {
+              await adminDashboardApi.updateOpportunityStatus(item.id, 2);
+              setPendingList((prev) => prev.filter((p) => p.id !== item.id));
+              Alert.alert('Rejected', 'The opportunity submission has been rejected.');
+            } catch {
+              Alert.alert('Error', 'Failed to reject opportunity on server.');
+            }
           },
         },
       ]
@@ -92,7 +167,7 @@ export default function PendingOpportunitiesScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -121,19 +196,19 @@ export default function PendingOpportunitiesScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Page Header */}
+        
         <View style={styles.pageHeaderRow}>
           <View>
             <Text style={styles.pageTitle}>Pending Share Opportunities List</Text>
-            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/admin/job-post/pending-job-post</Text>
+            <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/admin/job-post/pending-job-post</Text>
           </View>
         </View>
 
-        {/* Card Container */}
+        
         <View style={styles.cardContainer}>
-          {/* Controls Bar: Search & Show Entries */}
+          
           <View style={styles.controlsRow}>
-            {/* Search Input: placeholder 'Search Job Posts' as per web */}
+            
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
               <TextInput
@@ -150,7 +225,7 @@ export default function PendingOpportunitiesScreen() {
               )}
             </View>
 
-            {/* Entries Selector */}
+            
             <View style={styles.entriesWrapper}>
               <Text style={styles.entriesLabel}>Show</Text>
               <TouchableOpacity
@@ -165,7 +240,7 @@ export default function PendingOpportunitiesScreen() {
             </View>
           </View>
 
-          {/* Entries Dropdown */}
+          
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
@@ -193,7 +268,7 @@ export default function PendingOpportunitiesScreen() {
             </View>
           )}
 
-          {/* View Mode Switcher Pill */}
+          
           <View style={styles.viewToggleContainer}>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
@@ -238,7 +313,7 @@ export default function PendingOpportunitiesScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* DUAL VIEW: CARDS OR TABLE */}
+          
           {viewMode === 'cards' ? (
             <View style={styles.cardsListContainer}>
               {filteredList.length === 0 ? (
@@ -317,13 +392,13 @@ export default function PendingOpportunitiesScreen() {
             </View>
           ) : (
             <>
-              {/* Horizontal Scroll Hint Badge */}
+              
               <View style={styles.scrollHintBadge}>
                 <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
                 <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
               </View>
 
-              {/* Horizontal Scrollable Table */}
+              
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={true}
@@ -331,7 +406,7 @@ export default function PendingOpportunitiesScreen() {
                 contentContainerStyle={styles.horizontalTableScroll}
               >
                 <View style={styles.tableInnerWrapper}>
-                  {/* Table Header Row: Company | Title | Category | Employee Status | Salary | Application Deadline | Status | Action */}
+                  
                   <View style={styles.tableHeaderRow}>
                     <Text style={[styles.tableHeaderCell, { width: 75, textAlign: 'center' }]}>Company</Text>
                     <Text style={[styles.tableHeaderCell, { width: 180 }]}>Title</Text>
@@ -343,7 +418,7 @@ export default function PendingOpportunitiesScreen() {
                     <Text style={[styles.tableHeaderCell, { width: 120, textAlign: 'center' }]}>Action</Text>
                   </View>
 
-                  {/* Table Body */}
+                  
                   {filteredList.length === 0 ? (
                     <View style={styles.emptyTableStateRow}>
                       <Text style={styles.emptyTableText}>No data available in table</Text>
@@ -357,46 +432,46 @@ export default function PendingOpportunitiesScreen() {
                           index % 2 === 1 && styles.tableDataRowEven,
                         ]}
                       >
-                        {/* Company Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 75, alignItems: 'center' }]}>
                           <Image source={item.companyLogo} style={styles.tableThumbImg} resizeMode="contain" />
                         </View>
 
-                        {/* Title Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 180 }]}>
                           <Text style={styles.tableTitleText} numberOfLines={2}>
                             {item.title}
                           </Text>
                         </View>
 
-                        {/* Category Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 110 }]}>
                           <Text style={styles.tableCategoryText}>{item.category}</Text>
                         </View>
 
-                        {/* Employee Status Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 115 }]}>
                           <Text style={styles.tableStatusText}>{item.employeeStatus}</Text>
                         </View>
 
-                        {/* Salary Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 100 }]}>
                           <Text style={styles.tableSalaryText}>{item.salary}</Text>
                         </View>
 
-                        {/* Application Deadline Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 150 }]}>
                           <Text style={styles.tableDeadlineText}>{item.applicationDeadline}</Text>
                         </View>
 
-                        {/* Status Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 90, alignItems: 'center' }]}>
                           <View style={styles.statusPendingBadge}>
                             <Text style={styles.statusPendingText}>{item.status}</Text>
                           </View>
                         </View>
 
-                        {/* Action Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 120, flexDirection: 'row', justifyContent: 'center', gap: 6 }]}>
                           <TouchableOpacity
                             style={[styles.tableActionIconBtn, { backgroundColor: '#F0FDF4' }]}
@@ -430,7 +505,7 @@ export default function PendingOpportunitiesScreen() {
             </>
           )}
 
-          {/* Table Footer */}
+          
           <View style={styles.tableFooterRow}>
             <Text style={styles.showingEntriesText}>
               Showing {filteredList.length === 0 ? 0 : 1} to{' '}
@@ -931,5 +1006,75 @@ const styles = StyleSheet.create({
   pageNavBtnTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+
+  // Restricted Access View
+  restrictedCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 28,
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 360,
+    elevation: 4,
+    shadowColor: '#071D3F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  restrictedIconBox: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  restrictedTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 10,
+  },
+  restrictedDesc: {
+    fontSize: 13.5,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  restrictedPrimaryBtn: {
+    backgroundColor: '#0B3B82',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  restrictedPrimaryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  restrictedSecondaryBtn: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  restrictedSecondaryBtnText: {
+    color: '#0B3B82',
+    fontWeight: '700',
+    fontSize: 14,
   },
 });

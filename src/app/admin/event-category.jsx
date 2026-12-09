@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,21 +12,17 @@ import {
   Dimensions,
   TouchableWithoutFeedback,
   StatusBar,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { DEFAULT_EVENT_CATEGORIES } from '../../constants/adminData';
+import { adminDashboardApi } from '../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-/**
- * Event Category Management Screen
- * 1:1 match with Screenshot 2 (alumni.vcsguuhf.ac.in/admin/event/category)
- * and Screenshot 3 (Add New Modal Popup)
- * Mapped to Laravel Admin\EventCategoryController.php
- */
 export default function EventCategoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -37,23 +33,52 @@ export default function EventCategoryScreen() {
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  // Categories State
-  const [categories, setCategories] = useState(DEFAULT_EVENT_CATEGORIES);
+  // Categories State (Live API only)
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
 
-  // Add / Edit Modal State
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
   const [categoryNameInput, setCategoryNameInput] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadEventCategories = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await adminDashboardApi.getEventCategories();
+      if (res && res.data) {
+        setCategories(Array.isArray(res.data) ? res.data : []);
+      } else {
+        setCategories([]);
+      }
+    } catch (err) {
+      console.warn('[EventCategory] Fetch error:', err);
+      setCategories([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadEventCategories();
+  }, [loadEventCategories]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadEventCategories();
+  }, [loadEventCategories]);
 
   // Filtered categories
   const filteredCategories = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return categories;
-    return categories.filter((cat) => cat.name.toLowerCase().includes(q));
+    return categories.filter((cat) => (cat.name || '').toLowerCase().includes(q));
   }, [categories, searchQuery]);
 
   // Open Add Modal
@@ -67,41 +92,36 @@ export default function EventCategoryScreen() {
   // Open Edit Modal
   const handleOpenEditModal = (cat) => {
     setEditingCategory(cat);
-    setCategoryNameInput(cat.name);
+    setCategoryNameInput(cat.name || '');
     setErrorMessage('');
     setModalVisible(true);
   };
 
   // Save (Create or Update) Category
-  const handleSaveCategory = () => {
+  const handleSaveCategory = async () => {
     const trimmed = categoryNameInput.trim();
     if (!trimmed) {
       setErrorMessage('Category name is required.');
       return;
     }
 
-    if (editingCategory) {
-      // Update existing
-      setCategories((prev) =>
-        prev.map((item) =>
-          item.id === editingCategory.id ? { ...item, name: trimmed } : item
-        )
-      );
-      Alert.alert('Updated', `Event category "${trimmed}" updated successfully.`);
-    } else {
-      // Create new
-      const newCategory = {
-        id: `cat-${Date.now()}`,
-        name: trimmed,
-        eventCount: 0,
-      };
-      setCategories((prev) => [...prev, newCategory]);
-      Alert.alert('Created', `New event category "${trimmed}" added successfully.`);
+    try {
+      setSubmitting(true);
+      const res = await adminDashboardApi.storeEventCategory({ name: trimmed });
+      if (res && res.success !== false) {
+        Alert.alert('Success', `Event category "${trimmed}" saved successfully.`);
+        loadEventCategories();
+        setModalVisible(false);
+        setCategoryNameInput('');
+        setEditingCategory(null);
+      } else {
+        setErrorMessage(res?.message || 'Failed to save event category.');
+      }
+    } catch (err) {
+      setErrorMessage(err?.response?.data?.message || err?.message || 'Failed to save category.');
+    } finally {
+      setSubmitting(false);
     }
-
-    setModalVisible(false);
-    setCategoryNameInput('');
-    setEditingCategory(null);
   };
 
   // Delete Category with Confirmation
@@ -114,9 +134,18 @@ export default function EventCategoryScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
-            setCategories((prev) => prev.filter((item) => item.id !== cat.id));
-            Alert.alert('Deleted', `Category "${cat.name}" removed successfully.`);
+          onPress: async () => {
+            try {
+              const res = await adminDashboardApi.deleteEventCategory(cat.id);
+              if (res && res.success !== false) {
+                Alert.alert('Deleted', `Category "${cat.name}" removed successfully.`);
+                loadEventCategories();
+              } else {
+                Alert.alert('Error', res?.message || 'Failed to delete category.');
+              }
+            } catch (err) {
+              Alert.alert('Error', err?.response?.data?.message || 'Failed to delete category.');
+            }
           },
         },
       ]
@@ -127,9 +156,7 @@ export default function EventCategoryScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* ========================================================
-          1. TOP APP BAR (VCSG UUHF Academic Navy)
-          ======================================================== */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -157,19 +184,20 @@ export default function EventCategoryScreen() {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0B3B82']} />
+        }
       >
-        {/* ========================================================
-            2. PAGE TITLE ROW & "+ Add New" BUTTON (1:1 with Screenshot 2)
-            ======================================================== */}
+        
         <View style={styles.pageHeaderRow}>
           <View>
             <Text style={styles.pageTitle}>Event Category</Text>
             <Text style={styles.pageSubtitle}>
-              alumni.vcsguuhf.ac.in/admin/event/category
+              alumni.nccfdemo.com/admin/event/category
             </Text>
           </View>
 
-          {/* + Add New Button (Official Academic Navy Theme) */}
+          
           <TouchableOpacity
             style={styles.addNewBtn}
             onPress={handleOpenAddModal}
@@ -180,13 +208,11 @@ export default function EventCategoryScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ========================================================
-            3. MAIN DATA TABLE CARD (1:1 with Screenshot 2)
-            ======================================================== */}
+        
         <View style={styles.cardContainer}>
-          {/* Controls Bar: Search & Entries */}
+          
           <View style={styles.controlsRow}>
-            {/* Search Input Box */}
+            
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
               <TextInput
@@ -203,7 +229,7 @@ export default function EventCategoryScreen() {
               )}
             </View>
 
-            {/* Entries Selector */}
+            
             <View style={styles.entriesWrapper}>
               <Text style={styles.entriesLabel}>Show</Text>
               <TouchableOpacity
@@ -218,7 +244,7 @@ export default function EventCategoryScreen() {
             </View>
           </View>
 
-          {/* Dropdown Options for entries */}
+          
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
@@ -246,13 +272,13 @@ export default function EventCategoryScreen() {
             </View>
           )}
 
-          {/* Table Header Row */}
+          
           <View style={styles.tableHeaderRow}>
             <Text style={[styles.tableHeaderCell, { flex: 1 }]}>Name</Text>
             <Text style={[styles.tableHeaderCell, styles.tableHeaderCellRight]}>Action</Text>
           </View>
 
-          {/* Table Data Rows */}
+          
           {filteredCategories.length === 0 ? (
             <View style={styles.emptyTableState}>
               <Ionicons name="folder-open-outline" size={40} color="#CBD5E1" />
@@ -272,14 +298,14 @@ export default function EventCategoryScreen() {
                     isEven ? styles.tableRowEven : styles.tableRowOdd,
                   ]}
                 >
-                  {/* Category Name */}
+                  
                   <View style={styles.categoryNameCol}>
                     <Text style={styles.categoryNameText}>{cat.name}</Text>
                   </View>
 
-                  {/* Actions Column (Edit & Delete Icons matching Screenshot 2) */}
+                  
                   <View style={styles.actionCol}>
-                    {/* Edit Icon Button */}
+                    
                     <TouchableOpacity
                       style={styles.actionIconBtn}
                       onPress={() => handleOpenEditModal(cat)}
@@ -289,7 +315,7 @@ export default function EventCategoryScreen() {
                       <Ionicons name="create-outline" size={17} color="#0B3B82" />
                     </TouchableOpacity>
 
-                    {/* Delete Icon Button */}
+                    
                     <TouchableOpacity
                       style={[styles.actionIconBtn, { marginLeft: 8 }]}
                       onPress={() => handleDeleteCategory(cat)}
@@ -304,7 +330,7 @@ export default function EventCategoryScreen() {
             })
           )}
 
-          {/* Table Footer: Showing entries & Pagination matching Screenshot 2 */}
+          
           <View style={styles.tableFooterRow}>
             <Text style={styles.footerCountText}>
               Showing 1 to {Math.min(filteredCategories.length, entriesPerPage)} of{' '}
@@ -328,9 +354,7 @@ export default function EventCategoryScreen() {
         </View>
       </ScrollView>
 
-      {/* ========================================================
-          4. "ADD NEW" / "EDIT" POPUP MODAL (1:1 with Screenshot 3)
-          ======================================================== */}
+      
       <Modal
         visible={modalVisible}
         transparent
@@ -341,7 +365,7 @@ export default function EventCategoryScreen() {
           <View style={styles.modalBackdrop}>
             <TouchableWithoutFeedback onPress={(e) => e.stopPropagation?.()}>
               <View style={styles.modalCardContainer}>
-                {/* Modal Header */}
+                
                 <View style={styles.modalHeaderRow}>
                   <Text style={styles.modalTitleText}>
                     {editingCategory ? 'Edit Category' : 'Add New'}
@@ -355,7 +379,7 @@ export default function EventCategoryScreen() {
                   </TouchableOpacity>
                 </View>
 
-                {/* Modal Body: Name * Field */}
+                
                 <View style={styles.modalBody}>
                   <Text style={styles.inputLabel}>
                     Name <Text style={styles.redAsterisk}>*</Text>
@@ -381,7 +405,7 @@ export default function EventCategoryScreen() {
                   )}
                 </View>
 
-                {/* Modal Footer: Save Button (Matching Screenshot 3) */}
+                
                 <View style={styles.modalFooterRow}>
                   <TouchableOpacity
                     style={styles.saveBtn}
@@ -406,7 +430,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
 
-  // 1. TOP APP BAR
   topBar: {
     backgroundColor: '#071D3F',
     flexDirection: 'row',
@@ -450,7 +473,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // 2. PAGE CONTENT
   scrollView: {
     flex: 1,
   },
@@ -499,7 +521,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  // 3. TABLE CARD CONTAINER
   cardContainer: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -712,7 +733,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  // 4. "ADD NEW" / "EDIT" MODAL (Screenshot 3)
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.45)',

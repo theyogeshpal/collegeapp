@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,9 @@ import {
   Dimensions,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
+  RefreshControl,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -24,54 +27,164 @@ import {
 import EventsTabsBar from '../../components/events/EventsTabsBar';
 import AppHeaderBar from '../../components/common/AppHeaderBar';
 import MyEventModal from '../../components/events/MyEventModal';
+import { eventsApi, feedApi } from '../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const getTimeAgo = (dateStr) => {
+  if (!dateStr) return 'Recent';
+  try {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffSec = Math.max(0, Math.floor((now - date) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDays = Math.floor(diffHr / 24);
+    if (diffDays < 7) return `${diffDays}d ago`;
+    const diffWeeks = Math.floor(diffDays / 7);
+    if (diffDays < 30) return `${diffWeeks} ${diffWeeks === 1 ? 'week' : 'weeks'} ago`;
+    const diffMonths = Math.floor(diffDays / 30);
+    if (diffDays < 365) return `${diffMonths} ${diffMonths === 1 ? 'month' : 'months'} ago`;
+    const diffYears = Math.floor(diffDays / 365);
+    return `${diffYears} ${diffYears === 1 ? 'year' : 'years'} ago`;
+  } catch (e) {
+    return 'Recent';
+  }
+};
 
 export default function EventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scrollViewRef = useRef(null);
 
-  // My Event Command Center Modal
   const [myEventModalVisible, setMyEventModalVisible] = useState(false);
 
-  // 2 Main Tabs matching user requirement: 'events' (CAMPUS EVENTS) | 'stories' (ALUMNI STORIES)
   const [activeTab, setActiveTab] = useState('events');
   const [searchQuery, setSearchQuery] = useState('');
   const [eventsSubFilter, setEventsSubFilter] = useState('all'); // 'all' | 'upcoming' | 'past'
   const [listingPosY, setListingPosY] = useState(0);
 
-  const { hero, pastEvents, stories } = EVENTS_PAGE_DATA;
-  const { hero: storiesHero, featuredStory, latestChroniclesHeading, latestChroniclesSub } =
+  const [liveEvents, setLiveEvents] = useState([]);
+  const [liveStories, setLiveStories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const { hero } = EVENTS_PAGE_DATA;
+  const { hero: storiesHero, latestChroniclesHeading, latestChroniclesSub } =
     ALL_STORIES_PAGE_DATA;
 
-  // Search filtering
-  const filteredPastEvents = useMemo(() => {
-    if (!searchQuery.trim()) return pastEvents;
-    const q = searchQuery.toLowerCase();
-    return pastEvents.filter(
+  const fetchEventsAndStories = async () => {
+    try {
+      const [eventsRes, storiesRes] = await Promise.all([
+        eventsApi.getEvents().catch(() => null),
+        feedApi.getStories().catch(() => null),
+      ]);
+
+      if (eventsRes) {
+        const raw = eventsRes?.data?.data || eventsRes?.data || eventsRes || [];
+        const list = Array.isArray(raw) ? raw : [];
+        const now = new Date();
+        const formatted = list.map((item) => {
+          const rawDate = item.date ? String(item.date).replace(' ', 'T') : null;
+          const d = rawDate ? new Date(rawDate) : new Date();
+          const validDate = !isNaN(d.getTime()) ? d : new Date();
+          const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+          const bannerUrl = (typeof item.event_banner === 'string' && item.event_banner.startsWith('http'))
+            ? item.event_banner
+            : (typeof item.thumbnail === 'string' && item.thumbnail.startsWith('http'))
+            ? item.thumbnail
+            : null;
+          return {
+            id: item.id,
+            title: item.title || 'Untitled Event',
+            category: item.category?.name || item.category || 'Conclave',
+            location: item.location || 'Campus / Virtual',
+            time: item.time || '10:00 AM - 04:00 PM',
+            day: String(validDate.getDate()).padStart(2, '0'),
+            month: months[validDate.getMonth()],
+            rawDate: validDate,
+            isPast: validDate < now,
+            type: (item.type === 2 || item.type === '2' || (item.price && parseFloat(item.price) > 0)) ? 'Paid' : 'Free',
+            price: item.price ? `₹${item.price}` : 'Free',
+            image: bannerUrl ? { uri: bannerUrl } : require('../../../assets/icon.png'),
+          };
+        });
+        setLiveEvents(formatted);
+      } else {
+        setLiveEvents([]);
+      }
+
+      if (storiesRes) {
+        const raw = storiesRes?.data?.data || storiesRes?.data || storiesRes || [];
+        const list = Array.isArray(raw) ? raw : [];
+        const formatted = list.map((s) => ({
+          id: s.id,
+          title: s.title || 'Untitled Story',
+          subtitle: s.body ? s.body.replace(/<[^>]*>/g, '').substring(0, 110) + '...' : '',
+          category: s.category || 'Alumni Reflections',
+          author: s.author?.name || s.user?.name || 'Alumni Member',
+          batch: s.author?.batch_year || s.user?.batch_year ? `Batch ${s.author?.batch_year || s.user?.batch_year}` : 'Alumni',
+          date: getTimeAgo(s.created_at),
+          readTime: '3 min read',
+          image: (typeof s.thumbnail === 'string' && s.thumbnail.startsWith('http')) ? { uri: s.thumbnail } : require('../../../assets/icon.png'),
+        }));
+        setLiveStories(formatted);
+      } else {
+        setLiveStories([]);
+      }
+    } catch (err) {
+      console.warn('Failed to load events and stories:', err);
+      setLiveEvents([]);
+      setLiveStories([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchEventsAndStories();
+  }, []);
+
+  const upcomingEvents = useMemo(() => {
+    return liveEvents.filter((e) => !e.isPast);
+  }, [liveEvents]);
+
+  const pastEvents = useMemo(() => {
+    return liveEvents.filter((e) => e.isPast);
+  }, [liveEvents]);
+
+  const displayEvents = useMemo(() => {
+    let source = liveEvents;
+    if (eventsSubFilter === 'upcoming') source = upcomingEvents;
+    else if (eventsSubFilter === 'past') source = pastEvents;
+
+    if (!searchQuery.trim()) return source;
+    const q = searchQuery.toLowerCase().trim();
+    return source.filter(
       (e) =>
         e.title.toLowerCase().includes(q) ||
         e.location.toLowerCase().includes(q) ||
-        e.month.toLowerCase().includes(q)
+        e.category.toLowerCase().includes(q)
     );
-  }, [searchQuery, pastEvents]);
+  }, [liveEvents, upcomingEvents, pastEvents, eventsSubFilter, searchQuery]);
 
   const filteredStories = useMemo(() => {
-    if (!searchQuery.trim()) return stories;
-    const q = searchQuery.toLowerCase();
-    return stories.filter(
+    if (!searchQuery.trim()) return liveStories;
+    const q = searchQuery.toLowerCase().trim();
+    return liveStories.filter(
       (s) =>
         s.title.toLowerCase().includes(q) ||
         s.category.toLowerCase().includes(q) ||
-        (s.author && s.author.toLowerCase().includes(q))
+        s.author.toLowerCase().includes(q)
     );
-  }, [searchQuery, stories]);
+  }, [liveStories, searchQuery]);
 
-  // Non-featured stories for Latest Alumni Chronicles
-  const latestChroniclesList = useMemo(() => {
-    return filteredStories.filter((s) => s.id !== 'story-1');
-  }, [filteredStories]);
+  const featuredStory = filteredStories.length > 0 ? filteredStories[0] : null;
+  const latestChroniclesList = filteredStories.length > 1 ? filteredStories.slice(1) : [];
 
   const scrollToContent = () => {
     if (scrollViewRef.current && listingPosY > 0) {
@@ -87,10 +200,10 @@ export default function EventsScreen() {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* 1. TOP APP BAR */}
+      
       <AppHeaderBar />
 
-      {/* 2. SEARCH BAR */}
+      
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={16} color="#64748B" style={styles.searchIcon} />
@@ -109,23 +222,31 @@ export default function EventsScreen() {
         </View>
       </View>
 
-      {/* 3. DUAL SUB-PAGES TABS BAR (CAMPUS EVENTS | ALUMNI STORIES) */}
+      
       <EventsTabsBar activeTab={activeTab} onSelectTab={setActiveTab} />
 
-      {/* 4. MAIN SCROLLABLE CONTENT */}
+      
       <ScrollView
         ref={scrollViewRef}
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchEventsAndStories();
+            }}
+            colors={['#0B3B82']}
+          />
+        }
       >
-        {/* ========================================================
-            TAB 1: CAMPUS EVENTS
-           ======================================================== */}
+        
         {activeTab === 'events' && (
           <View>
-            {/* Cinematic Hero */}
+            
             <View style={styles.subHeroWrap}>
               <LinearGradient
                 colors={['#071D3F', '#0B3B82', '#1558B0']}
@@ -153,7 +274,7 @@ export default function EventsScreen() {
                   and stories that bring the VCSG UUHF community together.
                 </Text>
 
-                {/* Hero Actions Row: Explore Events Button + Breadcrumb */}
+                
                 <View style={styles.heroActionsRow}>
                   <TouchableOpacity
                     style={styles.exploreEventsBtn}
@@ -164,14 +285,9 @@ export default function EventsScreen() {
                     <Text style={styles.exploreEventsBtnText}>Explore Events</Text>
                     <Ionicons name="arrow-down" size={13} color="#071D3F" style={{ marginLeft: 6 }} />
                   </TouchableOpacity>
-
-                  <View style={styles.heroBreadcrumbPill}>
-                    <Ionicons name="home-outline" size={12} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.heroBreadcrumbText}>Home / Events & Stories / All Events</Text>
-                  </View>
                 </View>
 
-                {/* Floating Image Collage (Convocation, Alumni Meet, Campus Life) */}
+                
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -206,7 +322,7 @@ export default function EventsScreen() {
               <View style={styles.heroBottomArch} />
             </View>
 
-            {/* Sub-Filters Pill Bar (All · Upcoming · Past Conclaves) */}
+            
             <View
               style={styles.segmentedContainer}
               onLayout={(e) => setListingPosY(e.nativeEvent.layout.y)}
@@ -224,7 +340,7 @@ export default function EventsScreen() {
                     eventsSubFilter === 'all' && styles.segmentedTabTextActive,
                   ]}
                 >
-                  All (4)
+                  All ({liveEvents.length})
                 </Text>
               </TouchableOpacity>
 
@@ -241,7 +357,7 @@ export default function EventsScreen() {
                     eventsSubFilter === 'upcoming' && styles.segmentedTabTextActive,
                   ]}
                 >
-                  Upcoming (0)
+                  Upcoming ({upcomingEvents.length})
                 </Text>
               </TouchableOpacity>
 
@@ -258,26 +374,33 @@ export default function EventsScreen() {
                     eventsSubFilter === 'past' && styles.segmentedTabTextActive,
                   ]}
                 >
-                  Past Conclaves (4)
+                  Past Conclaves ({pastEvents.length})
                 </Text>
               </TouchableOpacity>
             </View>
 
-            {/* Content for Events */}
+            
             <View style={styles.mainPadding}>
-              {eventsSubFilter === 'upcoming' ? (
+              {loading && !refreshing ? (
+                <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                  <ActivityIndicator size="large" color="#0B3B82" />
+                  <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13, fontWeight: '500' }}>Loading events...</Text>
+                </View>
+              ) : displayEvents.length === 0 ? (
                 <View style={styles.emptyStateBox}>
                   <View style={styles.emptyIconCircle}>
                     <Ionicons name="calendar-outline" size={28} color="#0B3B82" />
                   </View>
-                  <Text style={styles.emptyTitle}>No Upcoming Events Found</Text>
+                  <Text style={styles.emptyTitle}>No Events Found</Text>
                   <Text style={styles.emptySubtitle}>
-                    Stay tuned! New conclaves, reunions, and webinars will be announced soon on this portal.
+                    {eventsSubFilter === 'upcoming'
+                      ? 'No upcoming events are currently scheduled. Check back soon!'
+                      : 'No university events match your current search or filter.'}
                   </Text>
                 </View>
               ) : (
                 <View style={styles.cardsGrid}>
-                  {filteredPastEvents.map((event) => (
+                  {displayEvents.map((event) => (
                     <EventCardItem key={event.id} event={event} />
                   ))}
                 </View>
@@ -286,12 +409,10 @@ export default function EventsScreen() {
           </View>
         )}
 
-        {/* ========================================================
-            TAB 2: ALUMNI STORIES
-           ======================================================== */}
+        
         {activeTab === 'stories' && (
           <View>
-            {/* Cinematic Hero: Stories That Connect Us */}
+            
             <View style={styles.subHeroWrap}>
               <LinearGradient
                 colors={['#071D3F', '#0B3B82', '#1558B0']}
@@ -303,18 +424,18 @@ export default function EventsScreen() {
                 <View style={styles.badgeRow}>
                   <View style={styles.badgePillWhite}>
                     <Ionicons name="school" size={11} color="#F7D58B" style={{ marginRight: 5 }} />
-                    <Text style={styles.badgePillWhiteText}>{storiesHero.badge}</Text>
+                    <Text style={styles.badgePillWhiteText}>{storiesHero?.badge || 'ALUMNI REFLECTIONS'}</Text>
                   </View>
                 </View>
 
                 <Text style={styles.subHeroTitle}>
-                  {storiesHero.title}{' '}
-                  <Text style={styles.subHeroTitleGold}>{storiesHero.titleHighlight}</Text>
+                  {storiesHero?.title || 'Campus'}{' '}
+                  <Text style={styles.subHeroTitleGold}>{storiesHero?.titleHighlight || 'Stories'}</Text>
                 </Text>
 
-                <Text style={styles.subHeroLead}>{storiesHero.lead}</Text>
+                <Text style={styles.subHeroLead}>{storiesHero?.lead || 'Explore personal reflections, memoirs, and achievements from VCSG UUHF alumni.'}</Text>
 
-                {/* Hero Actions Row: Explore Stories Button + Breadcrumb */}
+                
                 <View style={styles.heroActionsRow}>
                   <TouchableOpacity
                     style={styles.exploreEventsBtn}
@@ -325,14 +446,9 @@ export default function EventsScreen() {
                     <Text style={styles.exploreEventsBtnText}>Explore Stories</Text>
                     <Ionicons name="arrow-down" size={13} color="#071D3F" style={{ marginLeft: 6 }} />
                   </TouchableOpacity>
-
-                  <View style={styles.heroBreadcrumbPill}>
-                    <Ionicons name="home-outline" size={12} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.heroBreadcrumbText}>{storiesHero.breadcrumb}</Text>
-                  </View>
                 </View>
 
-                {/* Floating Tilted Cards Collage (Graduates & Campus) */}
+                
                 <View style={styles.storiesFloatingCollage}>
                   {(storiesHero?.floatingCards || []).map((c, i) => (
                     <View
@@ -355,94 +471,111 @@ export default function EventsScreen() {
               style={styles.mainPadding}
               onLayout={(e) => setListingPosY(e.nativeEvent.layout.y)}
             >
-              {/* ----------------------------------------------------
-                  FEATURED STORY CARD: Lane of Memories (Exact from screenshot)
-                 ---------------------------------------------------- */}
-              <TouchableOpacity
-                style={styles.featuredStoryCard}
-                activeOpacity={0.9}
-                onPress={() =>
-                  router.push({
-                    pathname: '/story-detail',
-                    params: { id: featuredStory.id },
-                  })
-                }
-              >
-                {/* Image */}
-                <View style={styles.featuredStoryImgWrap}>
-                  <Image source={featuredStory.image} style={styles.featuredStoryImg} resizeMode="cover" />
+              {loading && !refreshing ? (
+                <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                  <ActivityIndicator size="large" color="#0B3B82" />
+                  <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13, fontWeight: '500' }}>Loading stories...</Text>
                 </View>
-
-                {/* Details */}
-                <View style={styles.featuredStoryBody}>
-                  {/* Badges: ⭐ Featured Story | 📅 Mar 31, 2025 */}
-                  <View style={styles.featuredBadgeRow}>
-                    <View style={styles.featuredStoryPill}>
-                      <Ionicons name="star" size={11} color="#D97706" style={{ marginRight: 4 }} />
-                      <Text style={styles.featuredStoryPillText}>Featured Story</Text>
-                    </View>
-
-                    <View style={styles.featuredDatePill}>
-                      <Ionicons name="calendar-outline" size={11} color="#64748B" style={{ marginRight: 4 }} />
-                      <Text style={styles.featuredDateText}>{featuredStory.date}</Text>
-                    </View>
+              ) : filteredStories.length === 0 ? (
+                <View style={styles.emptyStateBox}>
+                  <View style={styles.emptyIconCircle}>
+                    <Ionicons name="book-outline" size={28} color="#0B3B82" />
                   </View>
-
-                  <Text style={styles.featuredStoryTitle}>{featuredStory.title}</Text>
-                  <Text style={styles.featuredStorySubtitle}>{featuredStory.subtitle}</Text>
-
-                  {/* Read Full Story Button */}
-                  <View style={styles.featuredCtaRow}>
-                    <View style={styles.featuredCtaBtn}>
-                      <Text style={styles.featuredCtaBtnText}>Read Full Story</Text>
-                      <Ionicons name="arrow-forward" size={13} color="#FFFFFF" style={{ marginLeft: 6 }} />
-                    </View>
-                  </View>
+                  <Text style={styles.emptyTitle}>No Stories Found</Text>
+                  <Text style={styles.emptySubtitle}>No alumni stories or memoirs match your search.</Text>
                 </View>
-              </TouchableOpacity>
+              ) : (
+                <>
+                  {featuredStory && (
+                    <TouchableOpacity
+                      style={styles.featuredStoryCard}
+                      activeOpacity={0.9}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/story-detail',
+                          params: { id: featuredStory.id },
+                        })
+                      }
+                    >
+                      
+                      <View style={styles.featuredStoryImgWrap}>
+                        <Image source={featuredStory.image} style={styles.featuredStoryImg} resizeMode="cover" />
+                      </View>
 
-              {/* ----------------------------------------------------
-                  LATEST ALUMNI CHRONICLES SECTION (5 Story Cards)
-                 ---------------------------------------------------- */}
-              <View style={styles.chroniclesHeaderWrap}>
-                <Text style={styles.chroniclesSectionHeading}>{latestChroniclesHeading}</Text>
-                <Text style={styles.chroniclesSectionSub}>{latestChroniclesSub}</Text>
-              </View>
+                      
+                      <View style={styles.featuredStoryBody}>
+                        
+                        <View style={styles.featuredBadgeRow}>
+                          <View style={styles.featuredStoryPill}>
+                            <Ionicons name="star" size={11} color="#D97706" style={{ marginRight: 4 }} />
+                            <Text style={styles.featuredStoryPillText}>Featured Story</Text>
+                          </View>
 
-              {/* 5 Editorial Story Cards */}
-              <View style={styles.cardsGrid}>
-                {latestChroniclesList.map((story) => (
-                  <StoryCardItem key={story.id} story={story} />
-                ))}
-              </View>
+                          <View style={styles.featuredDatePill}>
+                            <Ionicons name="calendar-outline" size={11} color="#64748B" style={{ marginRight: 4 }} />
+                            <Text style={styles.featuredDateText}>{featuredStory.date}</Text>
+                          </View>
+                        </View>
+
+                        <Text style={styles.featuredStoryTitle}>{featuredStory.title}</Text>
+                        <Text style={styles.featuredStorySubtitle}>{featuredStory.subtitle}</Text>
+
+                        
+                        <View style={styles.featuredCtaRow}>
+                          <View style={styles.featuredCtaBtn}>
+                            <Text style={styles.featuredCtaBtnText}>Read Full Story</Text>
+                            <Ionicons name="arrow-forward" size={13} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                          </View>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  )}
+
+                  
+                  {latestChroniclesList.length > 0 && (
+                    <>
+                      <View style={styles.chroniclesHeaderWrap}>
+                        <Text style={styles.chroniclesSectionHeading}>{latestChroniclesHeading || 'Alumni Chronicles'}</Text>
+                        <Text style={styles.chroniclesSectionSub}>{latestChroniclesSub || 'Reflections and memoirs from our community'}</Text>
+                      </View>
+
+                      
+                      <View style={styles.cardsGrid}>
+                        {latestChroniclesList.map((story) => (
+                          <StoryCardItem key={story.id} story={story} />
+                        ))}
+                      </View>
+                    </>
+                  )}
+                </>
+              )}
             </View>
           </View>
         )}
       </ScrollView>
 
-      {/* 5. MY EVENT COMMAND CENTER MODAL */}
+      
       <MyEventModal
         visible={myEventModalVisible}
         onClose={() => setMyEventModalVisible(false)}
         onSelectAllEvents={() => {
-          setActiveTab('events');
-          setEventsSubFilter('all');
+          setMyEventModalVisible(false);
+          router.push('/all-events');
         }}
         onSelectMyEvents={() => {
-          setActiveTab('events');
-          setEventsSubFilter('upcoming');
+          setMyEventModalVisible(false);
+          router.push('/my-events');
         }}
         onSelectMyTickets={() => {
-          Alert.alert('My Tickets', 'You have 1 active alumni ticket for "Campus Reunion 2026".');
+          setMyEventModalVisible(false);
+          router.push('/my-tickets');
         }}
       />
     </KeyboardAvoidingView>
   );
 }
 
-// -------------------------------------------------------------
 // Sub-components: EventCardItem, StoryCardItem
-// -------------------------------------------------------------
 
 function EventCardItem({ event }) {
   const router = useRouter();
@@ -493,17 +626,24 @@ function EventCardItem({ event }) {
         </Text>
 
         <View style={styles.eventFooterRow}>
-          <View style={styles.completedBadge}>
-            <Ionicons name="checkmark-circle" size={13} color="#059669" style={{ marginRight: 4 }} />
-            <Text style={styles.completedText}>Completed</Text>
-          </View>
+          {event.isPast ? (
+            <View style={styles.completedBadge}>
+              <Ionicons name="checkmark-circle" size={13} color="#059669" style={{ marginRight: 4 }} />
+              <Text style={styles.completedText}>Completed</Text>
+            </View>
+          ) : (
+            <View style={[styles.completedBadge, { backgroundColor: '#EFF6FF' }]}>
+              <Ionicons name="calendar-outline" size={13} color="#2563EB" style={{ marginRight: 4 }} />
+              <Text style={[styles.completedText, { color: '#2563EB' }]}>Upcoming</Text>
+            </View>
+          )}
 
           <TouchableOpacity
             style={styles.eventLinkBtn}
             onPress={handleOpenDetail}
             activeOpacity={0.8}
           >
-            <Text style={styles.eventLinkText}>View Recap</Text>
+            <Text style={styles.eventLinkText}>{event.isPast ? 'View Recap' : 'View Details'}</Text>
             <Ionicons name="arrow-forward" size={12} color="#0B3B82" style={{ marginLeft: 4 }} />
           </TouchableOpacity>
         </View>
@@ -563,9 +703,7 @@ function StoryCardItem({ story }) {
   );
 }
 
-// -------------------------------------------------------------
 // Styles
-// -------------------------------------------------------------
 
 const styles = StyleSheet.create({
   screen: {
@@ -673,7 +811,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
 
-  /* HERO FOR CAMPUS EVENTS & ALUMNI STORIES */
+  
   subHeroWrap: {
     position: 'relative',
     paddingHorizontal: SPACING.lg,
@@ -739,7 +877,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  /* Floating Tilted Cards Collage on Stories Hero */
+  
   storiesFloatingCollage: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -975,7 +1113,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  /* LATEST ALUMNI CHRONICLES SECTION */
+  
   chroniclesHeaderWrap: {
     marginBottom: 14,
     paddingBottom: 8,

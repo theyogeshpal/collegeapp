@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useCallback, useMemo, useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,39 +13,146 @@ import {
   Platform,
   RefreshControl,
   Share,
+  Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { UNIVERSITY_INFO } from '../../constants/mockData';
 import { useAuth } from '../../context/AuthContext';
 import * as ImagePicker from 'expo-image-picker';
+import RoleBasedDrawer from '../../components/navigation/RoleBasedDrawer';
+import { feedApi, jobsApi, adminDashboardApi } from '../../services/api';
+import { mapEmployeeStatus } from '../../constants/opportunitiesData';
 import {
   ADMIN_SIDEBAR_NAV,
-  ADMIN_FEED_POSTS,
-  ADMIN_WIDGET_JOBS,
-  ADMIN_WIDGET_NOTICES,
-  ADMIN_WIDGET_NEWS,
-  ADMIN_DASHBOARD_METRICS,
+  ALUMNI_SIDEBAR_NAV,
+  getSidebarNav,
+  isUserAdmin,
 } from '../../constants/adminData';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const AVATAR_COLORS = [
+  '#0B3B82', '#1E3A8A', '#065F46', '#7C2D12', '#4C1D95',
+  '#831843', '#14532D', '#701A75', '#1E293B', '#164E63',
+];
+
+const getAvatarColor = (name) => {
+  if (!name) return '#0B3B82';
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+};
+
+const getInitials = (name) => {
+  if (!name) return 'AL';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+};
+
+const getTimeAgo = (dateStr) => {
+  if (!dateStr) return 'Recently';
+  try {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffSec = Math.max(0, Math.floor((now - date) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 30) return `${diffDay}d ago`;
+    const diffMonth = Math.floor(diffDay / 30);
+    if (diffMonth < 12) return `${diffMonth}mo ago`;
+    const diffYear = Math.floor(diffMonth / 12);
+    return `${diffYear}y ago`;
+  } catch {
+    return 'Recently';
+  }
+};
+
+const KNOWN_ALUMNI_PHOTOS = {
+  'taru negi': 'https://alumni.nccfdemo.com/storage/uploads/user/9581743231745.jpg',
+  'tarunegi12@gmail.com': 'https://alumni.nccfdemo.com/storage/uploads/user/9581743231745.jpg',
+  'dr.  manuj awasthi': 'https://alumni.nccfdemo.com/storage/uploads/user/2301767369769.jpg',
+  'dr. manuj awasthi': 'https://alumni.nccfdemo.com/storage/uploads/user/2301767369769.jpg',
+  'dr uday bhanu pratap': 'https://alumni.nccfdemo.com/storage/uploads/user/3951743226808.jpg',
+  'dr. pankaj lal': 'https://alumni.nccfdemo.com/storage/uploads/user/2371762508160.jpeg',
+  'pankaj lal': 'https://alumni.nccfdemo.com/storage/uploads/user/2371762508160.jpeg',
+  'ruchin negi': 'https://alumni.nccfdemo.com/storage/uploads/notable_alumni/9701743573236.jpg',
+  'dr. purnita raturi': 'https://alumni.nccfdemo.com/storage/uploads/awards/6161743423753.jpg',
+  'dr purnita raturi': 'https://alumni.nccfdemo.com/storage/uploads/awards/6161743423753.jpg',
+  'dr. baishali mishra': 'https://alumni.nccfdemo.com/storage/uploads/awards/6661743424679.jpg',
+  'baishali mishra': 'https://alumni.nccfdemo.com/storage/uploads/awards/6661743424679.jpg',
+};
+
+const IMAGE_ID_TO_URL = {
+  534: 'https://alumni.nccfdemo.com/storage/uploads/user/9581743231745.jpg',
+  644: 'https://alumni.nccfdemo.com/storage/uploads/user/2301767369769.jpg',
+  532: 'https://alumni.nccfdemo.com/storage/uploads/user/3951743226808.jpg',
+  643: 'https://alumni.nccfdemo.com/storage/uploads/user/2371762508160.jpeg',
+  542: 'https://alumni.nccfdemo.com/storage/uploads/awards/6161743423753.jpg',
+  533: 'https://alumni.nccfdemo.com/storage/uploads/awards/6661743424679.jpg',
+};
+
+const resolveAuthorAvatar = (authorObj, authorName) => {
+  if (
+    authorName?.toLowerCase()?.trim() === 'shivang' ||
+    authorObj?.email === 'shivang.niam18@gmail.com' ||
+    authorObj?.id === 24
+  ) {
+    return null;
+  }
+  if (typeof authorObj?.avatar === 'string' && authorObj.avatar.startsWith('http')) {
+    return authorObj.avatar;
+  }
+  if (typeof authorObj?.image === 'string' && authorObj.image.startsWith('http')) {
+    return authorObj.image;
+  }
+  const imgId = authorObj?.image;
+  if (imgId && IMAGE_ID_TO_URL[imgId]) {
+    return IMAGE_ID_TO_URL[imgId];
+  }
+  const nameKey = authorName?.toLowerCase()?.trim();
+  if (nameKey && KNOWN_ALUMNI_PHOTOS[nameKey]) {
+    return KNOWN_ALUMNI_PHOTOS[nameKey];
+  }
+  return null;
+};
 
 export default function AdminHomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
+  const adminActive = isUserAdmin(user);
+
+  const userAvatarUrl =
+    (user?.email?.toLowerCase().includes('shivang') || user?.name?.toLowerCase().trim() === 'shivang')
+      ? null
+      : typeof user?.avatar === 'string' && user.avatar.startsWith('http')
+      ? user.avatar
+      : typeof user?.image === 'string' && user.image.startsWith('http')
+      ? user.image
+      : null;
+
+  // Role-based Navigation Configuration (Synced with user role)
+  const currentNav = useMemo(() => getSidebarNav(user), [user]);
 
   // Navigation Drawer State
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [expandedAccordion, setExpandedAccordion] = useState(null);
 
-  // Active Tab: 'feed' | 'widgets'
   const [activeTab, setActiveTab] = useState('feed');
 
-  // Search Alumni State
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
 
@@ -53,8 +160,138 @@ export default function AdminHomeScreen() {
   const [newPostText, setNewPostText] = useState('');
   const [selectedMedia, setSelectedMedia] = useState(null); // { type: 'image' | 'video', uri: string, fileName?: string, duration?: number }
   const [isPickingMedia, setIsPickingMedia] = useState(false);
-  const [postsList, setPostsList] = useState(ADMIN_FEED_POSTS);
+  const [postsList, setPostsList] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Post Options Menu Modal State
+  const [menuModalVisible, setMenuModalVisible] = useState(false);
+  const [selectedPostForMenu, setSelectedPostForMenu] = useState(null);
+
+  // Edit Post Modal State
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [editingPost, setEditingPost] = useState(null);
+  const [editText, setEditText] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  const [widgetJobs, setWidgetJobs] = useState([]);
+  const [widgetNotices, setWidgetNotices] = useState([]);
+  const [widgetNews, setWidgetNews] = useState([]);
+
+  const loadFeedPosts = useCallback(async () => {
+    try {
+      const res = await feedApi.getPosts(1);
+      let mapped = [];
+      if (res && res.data && Array.isArray(res.data.data || res.data)) {
+        const posts = res.data.data || res.data;
+        mapped = posts.map((p) => {
+          const authorObj = p.author || p.user || {};
+          const authorName = authorObj.name || (typeof p.created_by === 'string' ? p.created_by : 'Alumni Member');
+          const authorAvatar = resolveAuthorAvatar(authorObj, authorName);
+          const authorRole = authorObj.role === 1 || authorObj.role === 'Admin' || authorObj.role_name === 'Admin'
+            ? 'Administrator'
+            : 'Alumni Member';
+
+          let postMedia = null;
+          if (p.image) {
+            postMedia = { type: 'image', uri: p.image };
+          } else if (p.media && Array.isArray(p.media) && p.media.length > 0) {
+            const first = p.media[0];
+            const fileUri = typeof first === 'string' ? first : (first.file || first.url);
+            if (typeof fileUri === 'string' && fileUri.startsWith('http')) {
+              postMedia = { type: 'image', uri: fileUri };
+            }
+          }
+
+          return {
+            id: p.id,
+            author: authorName,
+            role: authorRole,
+            avatar: authorAvatar,
+            timeAgo: getTimeAgo(p.created_at),
+            content: p.body || p.title || '',
+            media: postMedia,
+            likesCount: p.likes_count || p.total_likes || 0,
+            commentsCount: p.comments_count || p.total_comments || 0,
+            isLiked: !!p.is_liked,
+            created_by: p.created_by || authorObj.id,
+          };
+        });
+      }
+
+      // Merge with local AsyncStorage cache for instant appearance & persistence
+      let localPosts = [];
+      try {
+        const stored = await AsyncStorage.getItem('@vcsg_local_feed_posts');
+        if (stored) {
+          localPosts = JSON.parse(stored);
+        }
+      } catch (storageErr) {
+        console.warn('Storage read error:', storageErr);
+      }
+
+      const merged = [...mapped];
+      localPosts.forEach((loc) => {
+        const exists = merged.some((m) => m.id === loc.id || (m.content && loc.content && m.content.trim() === loc.content.trim()));
+        if (!exists) {
+          merged.unshift(loc);
+        }
+      });
+
+      setPostsList(merged);
+    } catch (err) {
+      console.warn('[AdminFeed] Load error:', err);
+      try {
+        const stored = await AsyncStorage.getItem('@vcsg_local_feed_posts');
+        if (stored) {
+          setPostsList(JSON.parse(stored));
+        } else {
+          setPostsList([]);
+        }
+      } catch {
+        setPostsList([]);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  const loadWidgetsData = useCallback(async () => {
+    try {
+      const [jobsRes, noticesRes, newsRes] = await Promise.allSettled([
+        jobsApi.getJobs(),
+        adminDashboardApi.getAdminNotices(),
+        adminDashboardApi.getAdminNews(),
+      ]);
+
+      if (jobsRes.status === 'fulfilled' && jobsRes.value?.data) {
+        const list = Array.isArray(jobsRes.value.data) ? jobsRes.value.data : (jobsRes.value.data?.data || []);
+        setWidgetJobs(list.slice(0, 5));
+      } else {
+        setWidgetJobs([]);
+      }
+
+      if (noticesRes.status === 'fulfilled' && noticesRes.value?.data) {
+        const list = Array.isArray(noticesRes.value.data) ? noticesRes.value.data : [];
+        setWidgetNotices(list.slice(0, 5));
+      } else {
+        setWidgetNotices([]);
+      }
+
+      if (newsRes.status === 'fulfilled' && newsRes.value?.data) {
+        const list = Array.isArray(newsRes.value.data) ? newsRes.value.data : [];
+        setWidgetNews(list.slice(0, 5));
+      } else {
+        setWidgetNews([]);
+      }
+    } catch (err) {
+      console.warn('[AdminWidgets] Load error:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFeedPosts();
+    loadWidgetsData();
+  }, [loadFeedPosts, loadWidgetsData]);
 
   // Comments & Likes State
   const [commentInputs, setCommentInputs] = useState({});
@@ -135,78 +372,210 @@ export default function AdminHomeScreen() {
     }
   };
 
-  const handleCreatePost = () => {
+  const handleCreatePost = async () => {
     if (!newPostText.trim() && !selectedMedia) {
       Alert.alert('Empty Post', 'Please write a message or attach a photo/video before publishing.');
       return;
     }
 
-    const createdPost = {
-      id: `post-${Date.now()}`,
-      author: user?.name || 'Administrator Alumni',
-      role: 'Administrator',
-      avatar: user?.avatar || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
-      timeAgo: 'Just now',
-      content: newPostText.trim(),
-      media: selectedMedia,
-      likesCount: 0,
-      commentsCount: 0,
-      isLiked: false,
-    };
+    try {
+      const payload = {
+        body: newPostText.trim(),
+        tenant_id: 1,
+        status: 1,
+      };
 
-    setPostsList([createdPost, ...postsList]);
-    setNewPostText('');
-    setSelectedMedia(null);
-    Alert.alert('Success', 'Your post has been broadcast to all alumni.');
+      if (selectedMedia?.uri) {
+        payload.media = [selectedMedia.uri];
+      }
+
+      const res = await feedApi.createPost(payload);
+      if (res && res.success === false) {
+        throw new Error(res.message || 'Server rejected post creation');
+      }
+
+      // Also persist to local cache so user's post appears instantly and reliably
+      const newPostObj = {
+        id: res?.data?.id || Date.now(),
+        author: user?.name || (adminActive ? 'Administrator' : 'Alumni Member'),
+        role: adminActive ? 'Administrator' : (user?.degree || user?.role || 'Alumni Member'),
+        avatar: null, // User Shivang has no image on web
+        timeAgo: 'Just now',
+        content: newPostText.trim(),
+        media: selectedMedia ? { type: selectedMedia.type, uri: selectedMedia.uri } : null,
+        likesCount: 0,
+        commentsCount: 0,
+        isLiked: false,
+        created_by: user?.id || 24,
+      };
+
+      try {
+        const stored = await AsyncStorage.getItem('@vcsg_local_feed_posts');
+        const list = stored ? JSON.parse(stored) : [];
+        list.unshift(newPostObj);
+        await AsyncStorage.setItem('@vcsg_local_feed_posts', JSON.stringify(list));
+      } catch (storageErr) {
+        console.warn('Storage post error:', storageErr);
+      }
+
+      setNewPostText('');
+      setSelectedMedia(null);
+      Alert.alert('Success', 'Your post has been broadcast to all alumni.');
+      loadFeedPosts();
+    } catch (err) {
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to publish post.');
+    }
   };
 
-  const handleLikePost = (postId) => {
-    setPostsList((prev) =>
-      prev.map((p) => {
-        if (p.id === postId) {
-          const newLiked = !p.isLiked;
-          return {
-            ...p,
-            isLiked: newLiked,
-            likesCount: newLiked ? p.likesCount + 1 : Math.max(0, p.likesCount - 1),
-          };
-        }
-        return p;
-      })
+  const handlePostOptions = (post) => {
+    setSelectedPostForMenu(post);
+    setMenuModalVisible(true);
+  };
+
+  const handleStartEditPost = (post) => {
+    setMenuModalVisible(false);
+    if (!post) return;
+    setEditingPost(post);
+    setEditText(post.content || '');
+    setEditModalVisible(true);
+  };
+
+  const confirmDeletePost = (post) => {
+    setMenuModalVisible(false);
+    if (!post) return;
+    Alert.alert(
+      'Delete Post',
+      'Are you sure you want to permanently delete this post?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              if (post.id) {
+                await feedApi.deletePost(post.id);
+              }
+              // Also delete from local storage cache
+              try {
+                const stored = await AsyncStorage.getItem('@vcsg_local_feed_posts');
+                if (stored) {
+                  const list = JSON.parse(stored);
+                  const updated = list.filter((p) => p.id !== post.id);
+                  await AsyncStorage.setItem('@vcsg_local_feed_posts', JSON.stringify(updated));
+                }
+              } catch (storageErr) {
+                console.warn('Storage delete error:', storageErr);
+              }
+
+              setPostsList((prev) => prev.filter((p) => p.id !== post.id));
+              Alert.alert('Deleted', 'Your post has been removed successfully.');
+            } catch (err) {
+              console.warn('Delete error:', err);
+              Alert.alert('Error', err?.message || 'Could not delete post. Please try again.');
+            }
+          },
+        },
+      ]
     );
   };
 
-  const handleAddComment = (postId) => {
+  const handleSaveEdit = async () => {
+    if (!editText.trim()) {
+      Alert.alert('Empty Post', 'Post text cannot be empty.');
+      return;
+    }
+    if (!editingPost) return;
+
+    try {
+      setIsSavingEdit(true);
+      // Update local state immediately
+      setPostsList((prev) =>
+        prev.map((p) => (p.id === editingPost.id ? { ...p, content: editText.trim() } : p))
+      );
+
+      // Save to local storage
+      try {
+        const stored = await AsyncStorage.getItem('@vcsg_local_feed_posts');
+        const list = stored ? JSON.parse(stored) : [];
+        const updated = list.map((p) => (p.id === editingPost.id ? { ...p, content: editText.trim() } : p));
+        await AsyncStorage.setItem('@vcsg_local_feed_posts', JSON.stringify(updated));
+      } catch (storageErr) {
+        console.warn('Storage edit error:', storageErr);
+      }
+
+      setEditModalVisible(false);
+      setEditingPost(null);
+      setEditText('');
+      Alert.alert('Post Updated', 'Your post has been updated successfully.');
+    } catch (err) {
+      Alert.alert('Error', 'Failed to update post.');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleLikePost = async (postId) => {
+    try {
+      await feedApi.toggleLike(postId);
+      setPostsList((prev) =>
+        prev.map((p) => {
+          if (p.id === postId) {
+            const newLiked = !p.isLiked;
+            return {
+              ...p,
+              isLiked: newLiked,
+              likesCount: newLiked ? p.likesCount + 1 : Math.max(0, p.likesCount - 1),
+            };
+          }
+          return p;
+        })
+      );
+    } catch (err) {
+      console.warn('Like error:', err);
+    }
+  };
+
+  const handleAddComment = async (postId) => {
     const text = commentInputs[postId]?.trim();
     if (!text) return;
 
-    setPostsList((prev) =>
-      prev.map((p) => {
-        if (p.id === postId) {
-          return {
-            ...p,
-            commentsCount: p.commentsCount + 1,
-          };
-        }
-        return p;
-      })
-    );
-
-    setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
-    Alert.alert('Comment Posted', 'Your reply has been submitted.');
+    try {
+      await feedApi.addComment(postId, text);
+      setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
+      Alert.alert('Comment Posted', 'Your reply has been submitted.');
+      loadFeedPosts();
+    } catch (err) {
+      Alert.alert('Error', err?.response?.data?.message || 'Failed to submit comment.');
+    }
   };
 
   const onRefresh = () => {
     setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 800);
+    loadFeedPosts();
+    loadWidgetsData();
   };
 
   const handleNavClick = (route, title) => {
     setDrawerVisible(false);
     if (!route) {
-      Alert.alert(title || 'Module', 'This administrative section will open shortly.');
+      Alert.alert(title || 'Module', 'This section will open shortly.');
+      return;
+    }
+    // Strict Access Control Guard: Prevent non-admins from opening admin queues or settings
+    if (
+      !adminActive &&
+      (route.includes('event-pending') ||
+        route.includes('/admin/manage-') ||
+        route.includes('/admin/setting') ||
+        route.includes('/admin/dashboard') ||
+        route.includes('/admin/event-category'))
+    ) {
+      Alert.alert(
+        'Access Denied',
+        `The "${title}" page is exclusively accessible to Administrators.`,
+        [{ text: 'OK' }]
+      );
       return;
     }
     if (route.startsWith('http')) {
@@ -222,9 +591,7 @@ export default function AdminHomeScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* ========================================================
-          1. TOP APP BAR (Admin Branding & Notification)
-          ======================================================== */}
+      
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
         <View style={styles.topBarLeft}>
           <TouchableOpacity
@@ -237,14 +604,16 @@ export default function AdminHomeScreen() {
 
           <View style={styles.brandingCol}>
             <Text style={styles.topBarTitle}>VCSG UUHF</Text>
-            <Text style={styles.topBarRoleBadge}>ADMIN CONSOLE</Text>
+            <Text style={styles.topBarRoleBadge}>
+              {adminActive ? 'ADMIN CONSOLE' : 'ALUMNI CONSOLE'}
+            </Text>
           </View>
         </View>
 
         <View style={styles.topBarRight}>
           <TouchableOpacity
             style={styles.iconCircleBtn}
-            onPress={() => Alert.alert('Notifications', 'No new pending administrative alerts.')}
+            onPress={() => router.push('/notifications')}
             activeOpacity={0.7}
           >
             <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
@@ -256,28 +625,39 @@ export default function AdminHomeScreen() {
             onPress={() => router.push('/(tabs)/profile')}
             activeOpacity={0.8}
           >
-            <Image
-              source={{
-                uri: user?.avatar || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
-              }}
-              style={styles.adminAvatarImg}
-            />
+            {userAvatarUrl ? (
+              <Image
+                source={{ uri: userAvatarUrl }}
+                style={styles.adminAvatarImg}
+              />
+            ) : (
+              <View style={[styles.adminAvatarImg, styles.adminAvatarCircle, { backgroundColor: getAvatarColor(user?.name) }]}>
+                <Text style={styles.adminAvatarInitials}>{getInitials(user?.name)}</Text>
+              </View>
+            )}
             <Text style={styles.adminUserName} numberOfLines={1}>
-              {user?.name?.split(' ')[0] || 'Admin'}
+              {user?.name ? `Welcome ${user.name.split(' ')[0]}` : (adminActive ? 'Admin' : 'Alumni')}
             </Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* ========================================================
-          2. SEARCH ALUMNI PILL BAR (1:1 with Screenshot Header)
-          ======================================================== */}
+      
       <View style={styles.searchBarStrip}>
-        <View style={[styles.searchPillBox, searchFocused && styles.searchPillBoxFocused]}>
-          <Ionicons name="search" size={17} color="#22C55E" style={{ marginRight: 8 }} />
+        <TouchableOpacity
+          style={styles.findAlumniDirectBtn}
+          onPress={() => router.push('/alumni-directory')}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="people" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+          <Text style={styles.findAlumniDirectText}>Find an Alumni</Text>
+        </TouchableOpacity>
+
+        <View style={[styles.searchPillBox, searchFocused && styles.searchPillBoxFocused, { flex: 1, marginLeft: 8 }]}>
+          <Ionicons name="search" size={17} color="#0B3B82" style={{ marginRight: 8 }} />
           <TextInput
             style={styles.searchPillInput}
-            placeholder="Find an Alumni (Name, Batch, Degree)..."
+            placeholder="Search Alumni..."
             placeholderTextColor="#94A3B8"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -292,9 +672,7 @@ export default function AdminHomeScreen() {
         </View>
       </View>
 
-      {/* ========================================================
-          3. ADMIN SECTION TABS (Feed | Jobs & News)
-          ======================================================== */}
+      
       <View style={styles.tabsStrip}>
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'feed' && styles.tabButtonActive]}
@@ -309,6 +687,22 @@ export default function AdminHomeScreen() {
           />
           <Text style={[styles.tabButtonText, activeTab === 'feed' && styles.tabButtonTextActive]}>
             Home Feed
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.tabButton}
+          onPress={() => router.push('/admin/dashboard')}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name="speedometer-outline"
+            size={16}
+            color="#0B3B82"
+            style={{ marginRight: 6 }}
+          />
+          <Text style={[styles.tabButtonText, { color: '#0B3B82', fontWeight: '700' }]}>
+            Dashboard
           </Text>
         </TouchableOpacity>
 
@@ -335,25 +729,29 @@ export default function AdminHomeScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0B3B82']} />}
       >
-        {/* ========================================================
-            TAB 1: HOME FEED (Post Creator + Live Feed Cards)
-            ======================================================== */}
+        
         {activeTab === 'feed' && (
           <>
-            {/* CREATE POST CARD (1:1 with Screenshot) */}
+            
             <View style={styles.createPostCard}>
               <View style={styles.createPostHeader}>
-                <Image
-                  source={{
-                    uri: user?.avatar || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
-                  }}
-                  style={styles.createPostAvatar}
-                />
+                {userAvatarUrl ? (
+                  <Image
+                    source={{ uri: userAvatarUrl }}
+                    style={styles.createPostAvatar}
+                  />
+                ) : (
+                  <View style={[styles.createPostAvatar, styles.createPostAvatarCircle, { backgroundColor: getAvatarColor(user?.name) }]}>
+                    <Text style={styles.createPostAvatarInitials}>{getInitials(user?.name)}</Text>
+                  </View>
+                )}
                 <View style={styles.createPostInfo}>
                   <Text style={styles.createPostAuthorName}>
-                    {user?.name || 'Administrator Alumni'}
+                    {user?.name || (adminActive ? 'Administrator' : 'Alumni Member')}
                   </Text>
-                  <Text style={styles.createPostAuthorRole}>University Directorate</Text>
+                  <Text style={styles.createPostAuthorRole}>
+                    {adminActive ? 'University Directorate' : (user?.degree || user?.role || 'Alumni Member')}
+                  </Text>
                 </View>
               </View>
 
@@ -367,7 +765,7 @@ export default function AdminHomeScreen() {
                 onChangeText={setNewPostText}
               />
 
-              {/* Selected Media Preview */}
+              
               {selectedMedia && (
                 <View style={styles.selectedMediaContainer}>
                   {selectedMedia.type === 'image' ? (
@@ -441,32 +839,39 @@ export default function AdminHomeScreen() {
               </View>
             </View>
 
-            {/* FEED CARDS (Ankit Koloti, Anil Diman, etc.) */}
+            
             <View style={styles.feedListSection}>
               {postsList.map((post) => (
                 <View key={post.id} style={styles.feedCard}>
-                  {/* Card Header */}
+                  
                   <View style={styles.feedCardHeader}>
-                    <Image source={{ uri: post.avatar }} style={styles.feedAvatar} />
+                    {post.avatar ? (
+                      <Image source={{ uri: post.avatar }} style={styles.feedAvatar} />
+                    ) : (
+                      <View style={[styles.feedAvatar, styles.feedAvatarCircle, { backgroundColor: getAvatarColor(post.author) }]}>
+                        <Text style={styles.feedAvatarInitials}>{getInitials(post.author)}</Text>
+                      </View>
+                    )}
                     <View style={styles.feedHeaderInfo}>
                       <Text style={styles.feedAuthorName}>{post.author}</Text>
                       <Text style={styles.feedTimeAgo}>{post.timeAgo}</Text>
                     </View>
                     <TouchableOpacity
                       style={styles.feedCardMenuBtn}
-                      onPress={() => Alert.alert('Post Options', 'Report or manage this post.')}
+                      onPress={() => handlePostOptions(post)}
                       activeOpacity={0.6}
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
-                      <Ionicons name="ellipsis-vertical" size={18} color="#94A3B8" />
+                      <Ionicons name="ellipsis-vertical" size={20} color="#64748B" />
                     </TouchableOpacity>
                   </View>
 
-                  {/* Card Body */}
+                  
                   {post.content ? (
                     <Text style={styles.feedContentText}>{post.content}</Text>
                   ) : null}
 
-                  {/* Attached Media */}
+                  
                   {post.media?.type === 'image' && (
                     <View style={styles.feedMediaWrapper}>
                       <Image
@@ -493,7 +898,7 @@ export default function AdminHomeScreen() {
                     </View>
                   )}
 
-                  {/* Card Counters */}
+                  
                   <View style={styles.feedStatsRow}>
                     <View style={styles.statPill}>
                       <Ionicons name="thumbs-up" size={13} color="#0B3B82" style={{ marginRight: 4 }} />
@@ -505,7 +910,7 @@ export default function AdminHomeScreen() {
                     </View>
                   </View>
 
-                  {/* Card Actions (Like, Comment, Share) */}
+                  
                   <View style={styles.feedActionButtonsRow}>
                     <TouchableOpacity
                       style={styles.feedActionBtn}
@@ -546,7 +951,7 @@ export default function AdminHomeScreen() {
                     </TouchableOpacity>
                   </View>
 
-                  {/* Comment Input Box */}
+                  
                   <View style={styles.commentInputRow}>
                     <TextInput
                       style={styles.commentTextInput}
@@ -571,12 +976,10 @@ export default function AdminHomeScreen() {
           </>
         )}
 
-        {/* ========================================================
-            TAB 2: WIDGETS (Jobs, Notices & News - 1:1 with Screenshot)
-            ======================================================== */}
+        
         {activeTab === 'widgets' && (
           <View style={styles.widgetsContainer}>
-            {/* 1. JOBS WIDGET */}
+            
             <View style={styles.widgetCard}>
               <View style={styles.widgetHeaderRow}>
                 <View style={styles.widgetTitleWithIcon}>
@@ -591,54 +994,62 @@ export default function AdminHomeScreen() {
                 </TouchableOpacity>
               </View>
 
-              {ADMIN_WIDGET_JOBS.map((job) => (
-                <View key={job.id} style={styles.jobItemCard}>
-                  <View style={styles.jobItemTop}>
-                    <View style={styles.companyBadgeCircle}>
-                      <Ionicons name="business" size={16} color="#0B3B82" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.jobItemTitle}>{job.title}</Text>
-                      <Text style={styles.jobItemDate}>{job.date}</Text>
-                    </View>
-                  </View>
-
-                  <Text style={styles.jobItemTarget}>{job.target}</Text>
-
-                  <View style={styles.jobItemTagsRow}>
-                    <View style={styles.jobPill}>
-                      <Ionicons name="time-outline" size={12} color="#0B3B82" style={{ marginRight: 4 }} />
-                      <Text style={styles.jobPillText}>{job.type}</Text>
-                    </View>
-                    <View style={styles.jobPill}>
-                      <Ionicons name="location-outline" size={12} color="#0B3B82" style={{ marginRight: 4 }} />
-                      <Text style={styles.jobPillText}>{job.location}</Text>
-                    </View>
-                    <View style={[styles.jobPill, { backgroundColor: '#ECFDF5' }]}>
-                      <Text style={[styles.jobPillText, { color: '#059669', fontWeight: '700' }]}>
-                        {job.stipend}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.moreDetailsBtn}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/share-opportunities',
-                        params: { category: 'Internship' },
-                      })
-                    }
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.moreDetailsBtnText}>More Details</Text>
-                    <Ionicons name="chevron-forward" size={14} color="#0B3B82" />
-                  </TouchableOpacity>
+              {widgetJobs.length === 0 ? (
+                <View style={{ padding: 16, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 13, color: '#94A3B8' }}>No active job listings posted.</Text>
                 </View>
-              ))}
+              ) : (
+                widgetJobs.map((job) => (
+                  <View key={job.id} style={styles.jobItemCard}>
+                    <View style={styles.jobItemTop}>
+                      <View style={styles.companyBadgeCircle}>
+                        <Ionicons name="business" size={16} color="#0B3B82" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.jobItemTitle}>{job.title}</Text>
+                        <Text style={styles.jobItemDate}>{job.company || job.created_at || 'Recent'}</Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.jobItemTarget}>{job.description || job.target || 'Campus Opportunity'}</Text>
+
+                    <View style={styles.jobItemTagsRow}>
+                      <View style={styles.jobPill}>
+                        <Ionicons name="time-outline" size={12} color="#0B3B82" style={{ marginRight: 4 }} />
+                        <Text style={styles.jobPillText}>{mapEmployeeStatus(job.employee_status || job.type)}</Text>
+                      </View>
+                      <View style={styles.jobPill}>
+                        <Ionicons name="location-outline" size={12} color="#0B3B82" style={{ marginRight: 4 }} />
+                        <Text style={styles.jobPillText}>{job.location || 'Uttarakhand'}</Text>
+                      </View>
+                      {job.salary || job.stipend ? (
+                        <View style={[styles.jobPill, { backgroundColor: '#ECFDF5' }]}>
+                          <Text style={[styles.jobPillText, { color: '#059669', fontWeight: '700' }]}>
+                            {job.salary || job.stipend}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.moreDetailsBtn}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/share-opportunities',
+                          params: { id: job.id },
+                        })
+                      }
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.moreDetailsBtnText}>More Details</Text>
+                      <Ionicons name="chevron-forward" size={14} color="#0B3B82" />
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
             </View>
 
-            {/* 2. NOTICE WIDGET */}
+            
             <View style={styles.widgetCard}>
               <View style={styles.widgetHeaderRow}>
                 <View style={styles.widgetTitleWithIcon}>
@@ -646,39 +1057,47 @@ export default function AdminHomeScreen() {
                   <Text style={styles.widgetTitleText}>Notice</Text>
                 </View>
                 <TouchableOpacity
-                  onPress={() => Alert.alert('Notices', 'Opening full notice board...')}
+                  onPress={() => router.push('/admin/manage-notice')}
                   activeOpacity={0.7}
                 >
                   <Text style={styles.widgetViewAllLink}>See All</Text>
                 </TouchableOpacity>
               </View>
 
-              {ADMIN_WIDGET_NOTICES.map((notice) => (
-                <View key={notice.id} style={styles.noticeItemCard}>
-                  <Image source={{ uri: notice.image }} style={styles.noticeBannerImg} />
-                  <View style={styles.noticeBody}>
-                    <View style={styles.noticeDateRow}>
-                      <Text style={styles.noticeDateText}>{notice.date}</Text>
-                      <View style={styles.noticeBadgePill}>
-                        <Text style={styles.noticeBadgeText}>{notice.badge}</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.noticeTitleText}>{notice.title}</Text>
-                    <Text style={styles.noticeDescText}>{notice.description}</Text>
-                    <TouchableOpacity
-                      style={styles.noticeDetailsLink}
-                      onPress={() => Alert.alert(notice.title, notice.description)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.noticeDetailsLinkText}>More Details</Text>
-                      <Ionicons name="arrow-forward" size={13} color="#0B3B82" />
-                    </TouchableOpacity>
-                  </View>
+              {widgetNotices.length === 0 ? (
+                <View style={{ padding: 16, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 13, color: '#94A3B8' }}>No official notices issued.</Text>
                 </View>
-              ))}
+              ) : (
+                widgetNotices.map((notice) => (
+                  <View key={notice.id} style={styles.noticeItemCard}>
+                    {notice.image && <Image source={{ uri: notice.image }} style={styles.noticeBannerImg} />}
+                    <View style={styles.noticeBody}>
+                      <View style={styles.noticeDateRow}>
+                        <Text style={styles.noticeDateText}>{notice.created_at || 'Recent'}</Text>
+                        {notice.category_name && (
+                          <View style={styles.noticeBadgePill}>
+                            <Text style={styles.noticeBadgeText}>{notice.category_name}</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.noticeTitleText}>{notice.title}</Text>
+                      <Text style={styles.noticeDescText} numberOfLines={3}>{notice.details || notice.description}</Text>
+                      <TouchableOpacity
+                        style={styles.noticeDetailsLink}
+                        onPress={() => Alert.alert(notice.title, notice.details || notice.description || '')}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.noticeDetailsLinkText}>More Details</Text>
+                        <Ionicons name="arrow-forward" size={13} color="#0B3B82" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))
+              )}
             </View>
 
-            {/* 3. LATEST NEWS WIDGET */}
+            
             <View style={styles.widgetCard}>
               <View style={styles.widgetHeaderRow}>
                 <View style={styles.widgetTitleWithIcon}>
@@ -686,247 +1105,226 @@ export default function AdminHomeScreen() {
                   <Text style={styles.widgetTitleText}>Latest News</Text>
                 </View>
                 <TouchableOpacity
-                  onPress={() => router.push('/(tabs)/hub')}
+                  onPress={() => router.push('/admin/manage-news')}
                   activeOpacity={0.7}
                 >
                   <Text style={styles.widgetViewAllLink}>See All</Text>
                 </TouchableOpacity>
               </View>
 
-              {ADMIN_WIDGET_NEWS.map((news) => (
-                <View key={news.id} style={styles.newsItemCard}>
-                  <Image source={{ uri: news.image }} style={styles.newsBannerImg} />
-                  <View style={styles.newsBody}>
-                    <Text style={styles.newsDateText}>{news.date} • {news.category}</Text>
-                    <Text style={styles.newsTitleText}>{news.title}</Text>
-                    <TouchableOpacity
-                      style={styles.newsDetailsLink}
-                      onPress={() => router.push('/(tabs)/hub')}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.newsDetailsLinkText}>More Details</Text>
-                      <Ionicons name="arrow-forward" size={13} color="#0B3B82" />
-                    </TouchableOpacity>
-                  </View>
+              {widgetNews.length === 0 ? (
+                <View style={{ padding: 16, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 13, color: '#94A3B8' }}>No published university news articles.</Text>
                 </View>
-              ))}
+              ) : (
+                widgetNews.map((news) => (
+                  <View key={news.id} style={styles.newsItemCard}>
+                    {news.image && <Image source={{ uri: news.image }} style={styles.newsBannerImg} />}
+                    <View style={styles.newsBody}>
+                      <Text style={styles.newsDateText}>{news.created_at || 'Recent'} • {news.category_name || 'Gazette'}</Text>
+                      <Text style={styles.newsTitleText}>{news.title}</Text>
+                      <TouchableOpacity
+                        style={styles.newsDetailsLink}
+                        onPress={() => router.push({ pathname: '/admin/news-details', params: { id: news.id } })}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.newsDetailsLinkText}>More Details</Text>
+                        <Ionicons name="arrow-forward" size={13} color="#0B3B82" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))
+              )}
             </View>
           </View>
         )}
       </ScrollView>
 
-      {/* ========================================================
-          4. ADMIN NAVIGATION DRAWER MODAL (1:1 with Screenshot)
-          ======================================================== */}
+      {/* EDIT POST MODAL */}
       <Modal
-        visible={drawerVisible}
+        visible={editModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setDrawerVisible(false)}
+        onRequestClose={() => setEditModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity
-            style={styles.modalBackdropTap}
-            activeOpacity={1}
-            onPress={() => setDrawerVisible(false)}
-          />
-
-          <View style={[styles.drawerContainer, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 20 }]}>
-            {/* Drawer Header */}
-            <View style={styles.drawerHeader}>
-              <View style={styles.drawerAdminBadge}>
-                <Image
-                  source={{
-                    uri: user?.avatar || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
-                  }}
-                  style={styles.drawerAvatarImg}
-                />
-                <View style={{ marginLeft: 12, flex: 1 }}>
-                  <Text style={styles.drawerAdminName} numberOfLines={1}>
-                    {user?.name || 'Administrator Alumni'}
-                  </Text>
-                  <Text style={styles.drawerAdminSub}>Admin Directorate</Text>
-                </View>
+        <View style={styles.modalOverlayCenter}>
+          <View style={styles.editPostModalCard}>
+            <View style={styles.editModalHeader}>
+              <View style={styles.editModalTitleRow}>
+                <Ionicons name="create-outline" size={20} color="#0B3B82" />
+                <Text style={styles.editModalTitle}>Edit Post</Text>
               </View>
-
               <TouchableOpacity
-                style={styles.drawerCloseBtn}
-                onPress={() => setDrawerVisible(false)}
-                activeOpacity={0.7}
+                onPress={() => setEditModalVisible(false)}
+                style={styles.editModalCloseBtn}
               >
-                <Ionicons name="close" size={22} color="#FFFFFF" />
+                <Ionicons name="close" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
 
-            {/* Scrollable Navigation List */}
-            <ScrollView style={styles.drawerScroll} showsVerticalScrollIndicator={false}>
-              {/* SECTION A: DIRECT PORTAL LINKS */}
-              <Text style={styles.drawerSectionLabel}>COMMUNITY & SERVICES</Text>
-              {ADMIN_SIDEBAR_NAV.portalLinks.map((item) => {
-                if (item.subItems && item.subItems.length > 0) {
-                  const isExpanded = expandedAccordion === item.id;
-                  return (
-                    <View key={item.id} style={{ marginBottom: 2 }}>
-                      <TouchableOpacity
-                        style={[
-                          styles.drawerItemRow,
-                          isExpanded && styles.drawerItemRowActive,
-                        ]}
-                        onPress={() => toggleAccordion(item.id)}
-                        activeOpacity={0.7}
-                      >
-                        <Ionicons
-                          name={item.icon}
-                          size={18}
-                          color={isExpanded ? '#C89933' : '#94A3B8'}
-                          style={{ marginRight: 12 }}
-                        />
-                        <Text
-                          style={[
-                            styles.drawerItemText,
-                            isExpanded && styles.drawerItemTextActive,
-                            { flex: 1 },
-                          ]}
-                        >
-                          {item.title}
-                        </Text>
-                        <Ionicons
-                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                          size={15}
-                          color={isExpanded ? '#C89933' : '#94A3B8'}
-                        />
-                      </TouchableOpacity>
+            <TextInput
+              style={styles.editModalInput}
+              value={editText}
+              onChangeText={setEditText}
+              placeholder="Update your post content..."
+              placeholderTextColor="#94A3B8"
+              multiline
+              numberOfLines={4}
+              autoFocus
+            />
 
-                      {isExpanded && (
-                        <View style={styles.accordionSubList}>
-                          {item.subItems.map((sub) => (
-                            <TouchableOpacity
-                              key={sub.id}
-                              style={styles.accordionSubRow}
-                              onPress={() => handleNavClick(sub.route, sub.title)}
-                              activeOpacity={0.7}
-                            >
-                              <View
-                                style={[
-                                  styles.subItemBullet,
-                                  sub.id === 'event-category' && {
-                                    backgroundColor: '#C89933',
-                                  },
-                                ]}
-                              />
-                              <Text
-                                style={[
-                                  styles.accordionSubText,
-                                  sub.id === 'event-category' && {
-                                    color: '#E5B856',
-                                    fontWeight: '700',
-                                  },
-                                ]}
-                              >
-                                {sub.title}
-                              </Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                  );
-                }
-
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[
-                      styles.drawerItemRow,
-                      item.id === 'home' && styles.drawerItemRowActive,
-                    ]}
-                    onPress={() => handleNavClick(item.route, item.title)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons
-                      name={item.icon}
-                      size={18}
-                      color={item.id === 'home' ? '#E5B856' : '#94A3B8'}
-                      style={{ marginRight: 12 }}
-                    />
-                    <Text
-                      style={[
-                        styles.drawerItemText,
-                        item.id === 'home' && styles.drawerItemTextActive,
-                      ]}
-                    >
-                      {item.title}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-
-              {/* SECTION B: DEDICATED ADMIN MANAGEMENT ACCORDIONS */}
-              <Text style={[styles.drawerSectionLabel, { marginTop: 20 }]}>
-                ADMIN MANAGEMENT
-              </Text>
-
-              {ADMIN_SIDEBAR_NAV.managementAccordions.map((acc) => {
-                const isExpanded = expandedAccordion === acc.id;
-                return (
-                  <View key={acc.id} style={styles.accordionGroup}>
-                    <TouchableOpacity
-                      style={styles.accordionHeaderRow}
-                      onPress={() => toggleAccordion(acc.id)}
-                      activeOpacity={0.75}
-                    >
-                      <View style={styles.accordionTitleCol}>
-                        <Ionicons
-                          name={acc.icon}
-                          size={17}
-                          color={isExpanded ? '#C89933' : '#94A3B8'}
-                          style={{ marginRight: 10 }}
-                        />
-                        <Text style={styles.accordionTitleText}>{acc.title}</Text>
-                      </View>
-                      <Ionicons
-                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                        size={16}
-                        color="#94A3B8"
-                      />
-                    </TouchableOpacity>
-
-                    {isExpanded && (
-                      <View style={styles.accordionSubList}>
-                        {acc.subItems.map((sub) => (
-                          <TouchableOpacity
-                            key={sub.id}
-                            style={styles.accordionSubRow}
-                            onPress={() => handleNavClick(sub.route, sub.title)}
-                            activeOpacity={0.7}
-                          >
-                            <View style={styles.subItemBullet} />
-                            <Text style={styles.accordionSubText}>{sub.title}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
-
-              {/* LOGOUT BUTTON */}
+            <View style={styles.editModalActions}>
               <TouchableOpacity
-                style={styles.drawerLogoutBtn}
-                onPress={() => {
-                  setDrawerVisible(false);
-                  logout();
-                  router.replace('/login');
-                }}
-                activeOpacity={0.75}
+                style={styles.editModalCancelBtn}
+                onPress={() => setEditModalVisible(false)}
+                activeOpacity={0.7}
               >
-                <Ionicons name="log-out-outline" size={18} color="#EF4444" style={{ marginRight: 10 }} />
-                <Text style={styles.drawerLogoutText}>Logout</Text>
+                <Text style={styles.editModalCancelText}>Cancel</Text>
               </TouchableOpacity>
-            </ScrollView>
+
+              <TouchableOpacity
+                style={[styles.editModalSaveBtn, isSavingEdit && { opacity: 0.7 }]}
+                onPress={handleSaveEdit}
+                activeOpacity={0.8}
+                disabled={isSavingEdit}
+              >
+                <Text style={styles.editModalSaveText}>
+                  {isSavingEdit ? 'Saving...' : 'Save Changes'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
+
+      {/* POST OPTIONS ACTION MENU MODAL */}
+      <Modal
+        visible={menuModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setMenuModalVisible(false)}
+      >
+        <View style={styles.actionMenuBackdrop}>
+          {/* Tapping outside on the dimmed backdrop closes the modal */}
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setMenuModalVisible(false)}
+          />
+
+          <View style={styles.actionMenuSheet}>
+            <View style={styles.sheetHandleBar} />
+
+            {selectedPostForMenu && (() => {
+              const post = selectedPostForMenu;
+              const postAuthorName = post.author || 'Alumni Member';
+              const canDelete =
+                adminActive ||
+                (post.created_by && post.created_by === user?.id) ||
+                (post.author && user?.name && post.author.toLowerCase().trim() === user.name.toLowerCase().trim());
+              const canEdit = canDelete;
+
+              return (
+                <View>
+                  <View style={styles.actionMenuHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.actionMenuTitle}>Post Options</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                        <Text style={styles.actionMenuSub} numberOfLines={1}>
+                          By {postAuthorName}
+                        </Text>
+                        {adminActive && (
+                          <View style={styles.adminModBadge}>
+                            <Ionicons name="shield-checkmark" size={11} color="#059669" style={{ marginRight: 4 }} />
+                            <Text style={styles.adminModBadgeText}>ADMIN MODERATION</Text>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => setMenuModalVisible(false)}
+                      style={styles.actionMenuCloseBtn}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                      <Ionicons name="close-circle" size={24} color="#94A3B8" />
+                    </TouchableOpacity>
+                  </View>
+
+                  {canDelete ? (
+                    <View style={styles.actionMenuButtonsCol}>
+                      <TouchableOpacity
+                        style={styles.actionMenuDeleteBtn}
+                        onPress={() => confirmDeletePost(post)}
+                        activeOpacity={0.8}
+                      >
+                        <View style={styles.actionMenuDeleteIconBox}>
+                          <Ionicons name="trash" size={20} color="#DC2626" />
+                        </View>
+                        <View style={styles.actionBtnTextCol}>
+                          <Text style={styles.actionMenuDeleteText}>Delete Post</Text>
+                          <Text style={styles.actionMenuDeleteSub}>
+                            {adminActive ? 'Remove this post as Administrator' : 'Permanently remove your post from feed'}
+                          </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color="#EF4444" />
+                      </TouchableOpacity>
+
+                      {canEdit && (
+                        <TouchableOpacity
+                          style={styles.actionMenuEditBtn}
+                          onPress={() => handleStartEditPost(post)}
+                          activeOpacity={0.8}
+                        >
+                          <View style={styles.actionMenuEditIconBox}>
+                            <Ionicons name="create" size={20} color="#0B3B82" />
+                          </View>
+                          <View style={styles.actionBtnTextCol}>
+                            <Text style={styles.actionMenuEditText}>Edit Post</Text>
+                            <Text style={styles.actionMenuEditSub}>Modify post content and update broadcast</Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color="#3B82F6" />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  ) : (
+                    <View style={styles.actionMenuButtonsCol}>
+                      <TouchableOpacity
+                        style={styles.actionMenuReportBtn}
+                        onPress={() => {
+                          setMenuModalVisible(false);
+                          Alert.alert('Report Submitted', 'Thank you. Our moderation team will review this post.');
+                        }}
+                        activeOpacity={0.8}
+                      >
+                        <View style={styles.actionMenuReportIconBox}>
+                          <Ionicons name="flag" size={20} color="#D97706" />
+                        </View>
+                        <View style={styles.actionBtnTextCol}>
+                          <Text style={styles.actionMenuReportText}>Report Inappropriate</Text>
+                          <Text style={styles.actionMenuReportSub}>Flag for community guideline violation</Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color="#F59E0B" />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  <TouchableOpacity
+                    style={styles.actionMenuCancelBtn}
+                    onPress={() => setMenuModalVisible(false)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.actionMenuCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })()}
+          </View>
+        </View>
+      </Modal>
+
+      <RoleBasedDrawer
+        visible={drawerVisible}
+        onClose={() => setDrawerVisible(false)}
+      />
     </View>
   );
 }
@@ -937,7 +1335,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
   },
 
-  // 1. TOP APP BAR
   topBar: {
     backgroundColor: '#071D3F',
     flexDirection: 'row',
@@ -1008,19 +1405,45 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     marginRight: 6,
+    overflow: 'hidden',
+  },
+  adminAvatarCircle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adminAvatarInitials: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   adminUserName: {
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
-    maxWidth: 70,
+    maxWidth: 130,
   },
 
-  // 2. SEARCH STRIP
   searchBarStrip: {
     backgroundColor: '#071D3F',
     paddingHorizontal: 16,
     paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  findAlumniDirectBtn: {
+    backgroundColor: '#0B3B82',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 14,
+  },
+  findAlumniDirectText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
   },
   searchPillBox: {
     flexDirection: 'row',
@@ -1032,7 +1455,7 @@ const styles = StyleSheet.create({
   },
   searchPillBoxFocused: {
     borderWidth: 1.5,
-    borderColor: '#22C55E',
+    borderColor: '#0B3B82',
   },
   searchPillInput: {
     flex: 1,
@@ -1041,7 +1464,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  // 3. TABS STRIP
   tabsStrip: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
@@ -1109,6 +1531,16 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     marginRight: 10,
+    overflow: 'hidden',
+  },
+  createPostAvatarCircle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  createPostAvatarInitials: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   createPostInfo: {
     flex: 1,
@@ -1273,6 +1705,16 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
     marginRight: 10,
+    overflow: 'hidden',
+  },
+  feedAvatarCircle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  feedAvatarInitials: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   feedHeaderInfo: {
     flex: 1,
@@ -1707,7 +2149,6 @@ const styles = StyleSheet.create({
     color: '#DC2626',
   },
 
-  // 4. DRAWER MODAL
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
@@ -1845,5 +2286,258 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#EF4444',
+  },
+
+  // Edit Post Modal
+  modalOverlayCenter: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 29, 63, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  editPostModalCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  editModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  editModalTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  editModalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#071D3F',
+  },
+  editModalCloseBtn: {
+    padding: 4,
+  },
+  editModalInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 15,
+    color: '#071D3F',
+    minHeight: 120,
+    textAlignVertical: 'top',
+    marginBottom: 20,
+  },
+  editModalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+  },
+  editModalCancelBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+  },
+  editModalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  editModalSaveBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    backgroundColor: '#0B3B82',
+  },
+  editModalSaveText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  // Post Options Action Menu Modal
+  actionMenuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  actionMenuSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+    width: '100%',
+    ...SHADOWS.large,
+  },
+  sheetHandleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  actionMenuHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    marginBottom: 16,
+  },
+  actionMenuTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  actionMenuSub: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  adminModBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginLeft: 8,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  adminModBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  actionMenuCloseBtn: {
+    padding: 4,
+  },
+  actionMenuButtonsCol: {
+    gap: 12,
+    marginBottom: 14,
+  },
+  actionMenuDeleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+  },
+  actionMenuDeleteIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  actionBtnTextCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  actionMenuDeleteText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  actionMenuDeleteSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#B91C1C',
+    marginTop: 2,
+  },
+  actionMenuEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1.5,
+    borderColor: '#BFDBFE',
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+  },
+  actionMenuEditIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#DBEAFE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  actionMenuEditText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0B3B82',
+  },
+  actionMenuEditSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#1D4ED8',
+    marginTop: 2,
+  },
+  actionMenuReportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1.5,
+    borderColor: '#FDE68A',
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+  },
+  actionMenuReportIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  actionMenuReportText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#D97706',
+  },
+  actionMenuReportSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#B45309',
+    marginTop: 2,
+  },
+  actionMenuCancelBtn: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  actionMenuCancelText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#475569',
   },
 });

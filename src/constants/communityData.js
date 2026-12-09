@@ -218,7 +218,7 @@ export const MANAGEMENT_COLLEGES_DATA = {
       lead: 'Official administrative directory, academic governing bodies, executive council members, and distinguished life alumni representatives steering the university forward.',
     },
     membersByBody: {
-      'life-member': [], // Empty state matches web screenshot: "No Life Member Records Found"
+      'life-member': [],
       'governing-body': [
         {
           id: 'gov-1',
@@ -327,7 +327,7 @@ export const MANAGEMENT_COLLEGES_DATA = {
       lead: 'Official administrative directory, academic governing bodies, executive council members, and distinguished life alumni representatives steering the university forward.',
     },
     membersByBody: {
-      'life-member': [], // Empty state matches web screenshot: "No Life Member Records Found"
+      'life-member': [],
       'governing-body': [
         {
           id: 'gov-agri-1',
@@ -386,7 +386,6 @@ export const MANAGEMENT_COLLEGES_DATA = {
       lead: 'Official administrative directory, academic governing bodies, executive council members, and distinguished life alumni representatives steering the university forward.',
     },
     membersByBody: {
-      // EXACT RECORD FROM USER SCREENSHOT media_1794209419592_0721376f.png:
       'life-member': [
         {
           id: 'life-for-1',

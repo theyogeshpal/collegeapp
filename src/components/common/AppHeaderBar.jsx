@@ -1,42 +1,55 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { UNIVERSITY_INFO } from '../../constants/mockData';
+import { useAuth } from '../../context/AuthContext';
+import { notificationApi } from '../../services/api/notificationApi';
 
 export default function AppHeaderBar({
   onNotificationPress,
   rightElement,
   leftElement,
-  onMenuPress,
+  notificationCount,
 }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { isLoggedIn } = useAuth();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (isLoggedIn) {
+      notificationApi.getUnreadCount()
+        .then((res) => {
+          if (isMounted && res?.data?.unread_count !== undefined) {
+            setUnreadCount(res.data.unread_count);
+          }
+        })
+        .catch(() => {});
+    } else {
+      setUnreadCount(0);
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [isLoggedIn]);
+
+  const activeBadgeCount = notificationCount !== undefined ? notificationCount : unreadCount;
 
   const handleNotification = () => {
     if (onNotificationPress) {
       onNotificationPress();
     } else {
-      Alert.alert(
-        'Notifications',
-        'You have 2 new updates from VCSG Alumni Association.'
-      );
+      router.push('/notifications');
     }
   };
 
   return (
     <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 10) + 4 }]}>
       <View style={styles.brandRow}>
-        {onMenuPress && (
-          <TouchableOpacity
-            style={styles.menuToggleBtn}
-            onPress={onMenuPress}
-            activeOpacity={0.7}
-            accessibilityLabel="Toggle Menu Drawer"
-          >
-            <Ionicons name="menu" size={23} color={COLORS.primaryDeep} />
-          </TouchableOpacity>
-        )}
         {leftElement}
 
         <View style={styles.logoContainer}>
@@ -54,9 +67,9 @@ export default function AppHeaderBar({
         </View>
       </View>
 
-      {rightElement ? (
+      {rightElement !== undefined ? (
         rightElement
-      ) : (
+      ) : isLoggedIn ? (
         <View style={styles.rightActionsRow}>
           <TouchableOpacity
             style={styles.notificationBtn}
@@ -65,14 +78,16 @@ export default function AppHeaderBar({
             accessibilityLabel="Notifications"
           >
             <Ionicons name="notifications-outline" size={20} color={COLORS.primaryDeep} />
-            {UNIVERSITY_INFO.notificationCount > 0 && (
+            {activeBadgeCount > 0 && (
               <View style={styles.notificationBadge}>
-                <Text style={styles.badgeText}>{UNIVERSITY_INFO.notificationCount}</Text>
+                <Text style={styles.badgeText}>
+                  {activeBadgeCount > 99 ? '99+' : activeBadgeCount}
+                </Text>
               </View>
             )}
           </TouchableOpacity>
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -93,17 +108,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     paddingRight: SPACING.sm,
-  },
-  menuToggleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.md,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.sm,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   rightActionsRow: {
     flexDirection: 'row',

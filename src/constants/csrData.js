@@ -1,10 +1,5 @@
-// ========================================================
 // VCSG UUHF - CSR & RECRUIT CAMPUS DATA
-// Synced 1:1 with Laravel Backend & Admin Panel Screenshots
-// - recruit_campus/index (Screenshot 2)
-// - admin/csr_images/index (Screenshot 4 & 5)
 // - admin/csr_details/index (CSRDetails Model)
-// ========================================================
 
 export const INITIAL_RECRUIT_CAMPUS_LEADS = [
   {
@@ -47,7 +42,7 @@ export const INITIAL_CSR_VERTICALS = [
     status: 'Active',
     isBadge: true,
     badgeText: 'Student Grants >>',
-    badgeColor: '#65A30D', // Olive/Green badge like screenshot 4 & 5
+    badgeColor: '#65A30D',
     image: null,
     description: 'Financial aid and scholarships for underprivileged and meritorious students of VCSG UUHF.',
   },

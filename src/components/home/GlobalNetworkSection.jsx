@@ -71,9 +71,9 @@ export default function GlobalNetworkSection() {
         subtitle={GLOBAL_NETWORK_DATA.subtitle}
       />
 
-      {/* Main Container Card */}
+      
       <View style={styles.card}>
-        {/* Animated Counter Grid */}
+        
         <View style={styles.counterRow}>
           {GLOBAL_NETWORK_DATA.counters.map((item, index) => (
             <View key={index} style={[styles.counterBox, index > 0 && styles.counterBoxDivider]}>
@@ -81,7 +81,7 @@ export default function GlobalNetworkSection() {
                 <Ionicons name={item.icon} size={20} color={COLORS.primary} />
               </View>
 
-              {/* Smooth Animated Count Up */}
+              
               <AnimatedCounter targetValue={item.number} duration={1500 + index * 200} />
 
               <Text style={styles.counterLabel}>{item.label}</Text>
@@ -89,7 +89,7 @@ export default function GlobalNetworkSection() {
           ))}
         </View>
 
-        {/* CTA Button */}
+        
         <TouchableOpacity
           style={styles.joinButton}
           onPress={handleJoin}

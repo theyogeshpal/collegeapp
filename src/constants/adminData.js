@@ -1,5 +1,133 @@
 // Admin Panel Data Models (Synced with Laravel Controllers in Controllers/Admin)
 
+export const ALUMNI_SIDEBAR_NAV = {
+  portalLinks: [
+    { id: 'home', title: 'Home', icon: 'home-outline', route: '/admin' },
+    {
+      id: 'my-event',
+      title: 'My Event',
+      icon: 'calendar-outline',
+      subItems: [
+        { id: 'create-event', title: 'Create Event', route: '/create-event' },
+        { id: 'my-events-list', title: 'My Event', route: '/my-events' },
+        { id: 'all-event', title: 'All Event', route: '/all-events' },
+        { id: 'my-ticket', title: 'My Ticket', route: '/my-tickets' },
+      ],
+    },
+    {
+      id: 'opportunities',
+      title: 'Share Opportunities',
+      icon: 'briefcase-outline',
+      subItems: [
+        { id: 'create-opportunity', title: 'Create Share Opportunities', route: '/create-share-opportunity' },
+        { id: 'my-opportunity', title: 'My Sharing Opportunities', route: '/my-share-opportunities' },
+        { id: 'all-opportunity', title: 'All Sharing Opportunities', route: '/all-share-opportunities' },
+      ],
+    },
+    {
+      id: 'stories',
+      title: 'Stories',
+      icon: 'book-outline',
+      subItems: [
+        { id: 'create-story', title: 'Create Story', route: '/create-story' },
+        { id: 'my-story', title: 'My Story', route: '/my-stories' },
+        { id: 'all-story', title: 'All Story', route: '/all-stories' },
+      ],
+    },
+    { id: 'alumni', title: 'Alumni', icon: 'people-outline', route: '/alumni-directory' },
+    { id: 'my-batchmates', title: 'My BatchMates', icon: 'school-outline', route: '/all-batchmates' },
+    { id: 'nearby', title: 'Alumni Near By', icon: 'location-outline', route: '/alumni-nearby' },
+    {
+      id: 'be-a-mentor',
+      title: 'Be a Mentor',
+      icon: 'ribbon-outline',
+      subItems: [
+        { id: 'mentor-create-pending', title: 'Create/Pending', route: '/admin/mentor-pending' },
+        { id: 'mentor-approved', title: 'Approved', route: '/admin/mentor-approved' },
+        { id: 'mentor-rejected', title: 'Rejected', route: '/admin/mentor-rejected' },
+      ],
+    },
+    {
+      id: 'transcript',
+      title: 'Transcript',
+      icon: 'document-text-outline',
+      subItems: [
+        { id: 'transcript-pending', title: 'Create/Pending', route: '/admin/transcript-pending' },
+        { id: 'transcript-approved', title: 'Approved', route: '/admin/transcript-approved' },
+        { id: 'transcript-rejected', title: 'Rejected', route: '/admin/transcript-rejected' },
+      ],
+    },
+    {
+      id: 'guest-house',
+      title: 'Book the Guest House',
+      icon: 'business-outline',
+      subItems: [
+        { id: 'guest-house-pending', title: 'Create/Pending', route: '/admin/guest-house-pending' },
+        { id: 'guest-house-approved', title: 'Approved', route: '/admin/guest-house-approved' },
+        { id: 'guest-house-rejected', title: 'Rejected', route: '/admin/guest-house-rejected' },
+      ],
+    },
+    {
+      id: 'guest-lecture',
+      title: 'Guest Lecture',
+      icon: 'mic-outline',
+      subItems: [
+        { id: 'guest-lecture-pending', title: 'Create/Pending', route: '/admin/guest-lecture-pending' },
+        { id: 'guest-lecture-approved', title: 'Approved', route: '/admin/guest-lecture-approved' },
+        { id: 'guest-lecture-rejected', title: 'Rejected', route: '/admin/guest-lecture-rejected' },
+      ],
+    },
+    {
+      id: 'share-achievements',
+      title: 'Share Achievements',
+      icon: 'trophy-outline',
+      subItems: [
+        { id: 'share-achievement-pending', title: 'Create/Pending', route: '/admin/share-achievement-pending' },
+        { id: 'share-achievement-approved', title: 'Approved', route: '/admin/share-achievement-approved' },
+        { id: 'share-achievement-rejected', title: 'Rejected', route: '/admin/share-achievement-rejected' },
+      ],
+    },
+    {
+      id: 'visit-campus',
+      title: 'Visit the Campus',
+      icon: 'map-outline',
+      subItems: [
+        { id: 'visit-campus-pending', title: 'Create/Pending', route: '/admin/visit-campus-pending' },
+        { id: 'visit-campus-approved', title: 'Approved', route: '/admin/visit-campus-approved' },
+        { id: 'visit-campus-rejected', title: 'Rejected', route: '/admin/visit-campus-rejected' },
+      ],
+    },
+    { id: 'membership', title: 'Membership', icon: 'card-outline', route: '/membership-package' },
+    /*
+    // Temporarily hidden for Alumni panel as not present on web portal
+    {
+      id: 'donations',
+      title: 'Donations & Giving',
+      icon: 'heart-outline',
+      subItems: [
+        { id: 'all-campaigns', title: 'Fundraising Campaigns', route: '/campaigns' },
+        { id: 'my-donations', title: 'My Giving History', route: '/my-donations' },
+      ],
+    },
+    {
+      id: 'elections',
+      title: 'Committee Elections',
+      icon: 'checkbox-outline',
+      subItems: [
+        { id: 'all-elections', title: 'Live & Upcoming Elections', route: '/elections' },
+        { id: 'board-members', title: 'Executive Board Members', route: '/elections?tab=board' },
+        { id: 'my-votes', title: 'My Voting Receipts', route: '/elections?tab=my-votes' },
+      ],
+    },
+    */
+    { id: 'messages', title: 'Messages', icon: 'chatbubbles-outline', route: '/messages' },
+    { id: 'transactions', title: 'Transaction List', icon: 'receipt-outline', route: '/transactions' },
+    { id: 'profile', title: 'Profile', icon: 'person-outline', route: '/profile' },
+    { id: 'settings', title: 'Settings', icon: 'settings-outline', route: '/settings' },
+  ],
+  managementAccordions: [],
+};
+
 export const ADMIN_SIDEBAR_NAV = {
   portalLinks: [
     { id: 'dashboard', title: 'Dashboard', icon: 'speedometer-outline', route: '/admin/dashboard' },
@@ -61,17 +189,61 @@ export const ADMIN_SIDEBAR_NAV = {
         { id: 'mentor-rejected', title: 'Rejected', route: '/admin/mentor-rejected' },
       ],
     },
-    { id: 'reach-out', title: 'Reach Out', icon: 'paper-plane-outline', route: '/contact-us' },
-    { id: 'transcript', title: 'Transcript', icon: 'document-text-outline', route: '/contact-us' },
-    { id: 'guest-house', title: 'Book the Guest House', icon: 'business-outline', route: '/contact-us' },
-    { id: 'guest-lecture', title: 'Guest Lecture', icon: 'mic-outline', route: '/contact-us' },
-    { id: 'achievements', title: 'Share Achievements', icon: 'trophy-outline', route: '/contact-us' },
-    { id: 'visit-campus', title: 'Visit the Campus', icon: 'map-outline', route: '/contact-us' },
-    { id: 'membership', title: 'Membership', icon: 'card-outline', route: '/(tabs)/profile' },
-    { id: 'messages', title: 'Messages', icon: 'chatbubbles-outline', route: '/chat' },
-    { id: 'transactions', title: 'Transaction List', icon: 'receipt-outline', route: '/(tabs)/profile' },
-    { id: 'profile', title: 'Profile', icon: 'person-outline', route: '/(tabs)/profile' },
-    { id: 'settings', title: 'Settings', icon: 'settings-outline', route: '/(tabs)/profile' },
+    {
+      id: 'transcript',
+      title: 'Transcript',
+      icon: 'document-text-outline',
+      subItems: [
+        { id: 'transcript-pending', title: 'Pending', route: '/admin/transcript-pending' },
+        { id: 'transcript-approved', title: 'Approved', route: '/admin/transcript-approved' },
+        { id: 'transcript-rejected', title: 'Rejected', route: '/admin/transcript-rejected' },
+      ],
+    },
+    {
+      id: 'guest-house',
+      title: 'Book the Guest House',
+      icon: 'business-outline',
+      subItems: [
+        { id: 'guest-house-pending', title: 'Create/Pending', route: '/admin/guest-house-pending' },
+        { id: 'guest-house-approved', title: 'Approved', route: '/admin/guest-house-approved' },
+        { id: 'guest-house-rejected', title: 'Rejected', route: '/admin/guest-house-rejected' },
+      ],
+    },
+    {
+      id: 'guest-lecture',
+      title: 'Guest Lecture',
+      icon: 'mic-outline',
+      subItems: [
+        { id: 'guest-lecture-pending', title: 'Create/Pending', route: '/admin/guest-lecture-pending' },
+        { id: 'guest-lecture-approved', title: 'Approved', route: '/admin/guest-lecture-approved' },
+        { id: 'guest-lecture-rejected', title: 'Rejected', route: '/admin/guest-lecture-rejected' },
+      ],
+    },
+    {
+      id: 'share-achievements',
+      title: 'Share Achievements',
+      icon: 'trophy-outline',
+      subItems: [
+        { id: 'share-achievement-pending', title: 'Create/Pending', route: '/admin/share-achievement-pending' },
+        { id: 'share-achievement-approved', title: 'Approved', route: '/admin/share-achievement-approved' },
+        { id: 'share-achievement-rejected', title: 'Rejected', route: '/admin/share-achievement-rejected' },
+      ],
+    },
+    {
+      id: 'visit-campus',
+      title: 'Visit the Campus',
+      icon: 'map-outline',
+      subItems: [
+        { id: 'visit-campus-pending', title: 'Create/Pending', route: '/admin/visit-campus-pending' },
+        { id: 'visit-campus-approved', title: 'Approved', route: '/admin/visit-campus-approved' },
+        { id: 'visit-campus-rejected', title: 'Rejected', route: '/admin/visit-campus-rejected' },
+      ],
+    },
+    { id: 'membership', title: 'Membership', icon: 'card-outline', route: '/admin/membership' },
+    { id: 'messages', title: 'Messages', icon: 'chatbubbles-outline', route: '/messages' },
+    { id: 'transactions', title: 'Transaction List', icon: 'receipt-outline', route: '/transactions' },
+    { id: 'profile', title: 'Profile', icon: 'person-outline', route: '/profile' },
+    { id: 'settings', title: 'Settings', icon: 'settings-outline', route: '/settings' },
   ],
 
   managementAccordions: [
@@ -89,8 +261,9 @@ export const ADMIN_SIDEBAR_NAV = {
       title: 'Manage Membership',
       icon: 'card',
       subItems: [
-        { id: 'membership-list', title: 'Members List', route: '/admin/manage-membership' },
-        { id: 'membership-guidelines', title: 'Membership Guidelines', route: '/admin/manage-membership/guidelines' },
+        { id: 'membership-plan', title: 'Membership Plan', route: '/admin/manage-membership-plans' },
+        { id: 'membership-list', title: 'Member List', route: '/admin/manage-membership-list' },
+        { id: 'membership-guideline', title: 'Membership Guideline', route: '/admin/manage-membership-guidelines' },
       ],
     },
     {
@@ -99,7 +272,7 @@ export const ADMIN_SIDEBAR_NAV = {
       icon: 'notifications',
       subItems: [
         { id: 'all-notices', title: 'Notice List', route: '/admin/manage-notice' },
-        { id: 'notice-categories', title: 'Notice Categories', route: '/admin/manage-notice/categories' },
+        { id: 'notice-categories', title: 'Notice Categories', route: '/admin/manage-notice-categories' },
       ],
     },
     {
@@ -108,8 +281,8 @@ export const ADMIN_SIDEBAR_NAV = {
       icon: 'newspaper',
       subItems: [
         { id: 'all-news', title: 'News Articles', route: '/admin/manage-news' },
-        { id: 'news-categories', title: 'News Categories', route: '/admin/manage-news/categories' },
-        { id: 'news-tags', title: 'News Tags', route: '/admin/manage-news/tags' },
+        { id: 'news-categories', title: 'News Categories', route: '/admin/manage-news-categories' },
+        { id: 'news-tags', title: 'News Tags', route: '/admin/manage-news-tags' },
       ],
     },
     {
@@ -117,8 +290,10 @@ export const ADMIN_SIDEBAR_NAV = {
       title: 'Manage Transaction',
       icon: 'receipt',
       subItems: [
-        { id: 'transactions-all', title: 'All Transactions', route: '/admin/manage-transaction' },
-        { id: 'gateway-settings', title: 'Payment Gateways', route: '/admin/manage-transaction/gateways' },
+        { id: 'transactions-all', title: 'All Transactions', route: '/admin/transactions-all' },
+        { id: 'transactions-pending', title: 'Pending Transactions', route: '/admin/transactions-pending' },
+        { id: 'transactions-event', title: 'Event Transactions', route: '/admin/transactions-event' },
+        { id: 'transactions-membership', title: 'Membership Transactions', route: '/admin/transactions-membership' },
       ],
     },
     {
@@ -134,8 +309,8 @@ export const ADMIN_SIDEBAR_NAV = {
       title: 'Manage Donations',
       icon: 'gift',
       subItems: [
+        { id: 'donations-category', title: 'Donation Categories', route: '/admin/manage-donations-categories' },
         { id: 'donations-list', title: 'Donations Overview', route: '/admin/manage-donations' },
-        { id: 'donations-category', title: 'Donation Categories', route: '/admin/manage-donations/categories' },
       ],
     },
     {
@@ -143,6 +318,7 @@ export const ADMIN_SIDEBAR_NAV = {
       title: 'Manage Management',
       icon: 'briefcase',
       subItems: [
+        { id: 'management-list', title: 'Management Team', route: '/admin/manage-management' },
         { id: 'executive-committee', title: 'Executive Committee', route: '/admin/manage-management' },
       ],
     },
@@ -152,6 +328,7 @@ export const ADMIN_SIDEBAR_NAV = {
       icon: 'star',
       subItems: [
         { id: 'notable-list', title: 'Notable Profiles', route: '/admin/manage-notable-alumni' },
+        { id: 'notable-hall-of-fame', title: 'Hall of Fame', route: '/admin/manage-notable-alumni' },
       ],
     },
     {
@@ -159,7 +336,8 @@ export const ADMIN_SIDEBAR_NAV = {
       title: 'Manage Awards',
       icon: 'trophy',
       subItems: [
-        { id: 'awards-list', title: 'Alumni Awards', route: '/admin/manage-awards' },
+        { id: 'awards-list', title: 'Awards Alumni', route: '/admin/manage-awards' },
+        { id: 'awards-recognition', title: 'Recognition & Merit', route: '/admin/manage-awards' },
       ],
     },
     {
@@ -168,6 +346,16 @@ export const ADMIN_SIDEBAR_NAV = {
       icon: 'sparkles',
       subItems: [
         { id: 'shining-list', title: 'Shining Alumni List', route: '/admin/manage-shining-alumni' },
+        { id: 'shining-stars', title: 'Stars of UUHF', route: '/admin/manage-shining-alumni' },
+      ],
+    },
+    {
+      id: 'manage-moderator',
+      title: 'Manage Moderator',
+      icon: 'shield-checkmark',
+      subItems: [
+        { id: 'moderator-list', title: 'Moderator', route: '/admin/manage-moderators' },
+        { id: 'roles-list', title: 'Roles', route: '/admin/manage-roles' },
       ],
     },
     {
@@ -182,19 +370,24 @@ export const ADMIN_SIDEBAR_NAV = {
       id: 'website-settings',
       title: 'Website Settings',
       icon: 'globe',
+      route: '/admin/manage-website-settings',
       subItems: [
-        { id: 'sliders', title: 'Home Sliders', route: '/admin/website/sliders' },
-        { id: 'galleries', title: 'Image Galleries', route: '/admin/website/galleries' },
-        { id: 'web-settings', title: 'General Settings', route: '/admin/website/settings' },
+        { id: 'common-setting', title: 'Common Setting', route: '/admin/manage-website-settings?tab=common' },
+        { id: 'sliders', title: 'Slider Setting', route: '/admin/manage-website-settings?tab=slider' },
+        { id: 'why-join', title: 'Why Join With Us', route: '/admin/manage-website-settings?tab=why_join' },
+        { id: 'about-us', title: 'About Us', route: '/admin/manage-website-settings?tab=about_us' },
+        { id: 'galleries', title: 'Photo Gallery Category', route: '/admin/manage-website-settings?tab=gallery_categories' },
       ],
     },
     {
       id: 'subscription-newsletter',
       title: 'Subscription Newsletter',
       icon: 'mail',
+      route: '/admin/manage-subscribers',
       subItems: [
-        { id: 'subscribers', title: 'Subscriber List', route: '/admin/newsletter/subscribers' },
-        { id: 'email-templates', title: 'Email Templates', route: '/admin/newsletter/templates' },
+        { id: 'subscribers', title: 'Subscriber Email', route: '/admin/manage-subscribers' },
+        { id: 'email-templates', title: 'Email Subscription Template', route: '/admin/manage-email-templates' },
+        { id: 'send-mail', title: 'Subscription Email Send', route: '/admin/send-subscription-email' },
       ],
     },
     {
@@ -202,15 +395,63 @@ export const ADMIN_SIDEBAR_NAV = {
       title: 'Application Settings',
       icon: 'options',
       subItems: [
-        { id: 'system-settings', title: 'System Configurations', route: '/admin/settings/system' },
-        { id: 'roles-permissions', title: 'Roles & Permissions', route: '/admin/settings/roles' },
-        { id: 'colleges-departments', title: 'Colleges & Departments', route: '/admin/settings/academic' },
+        { id: 'general-settings', title: 'General Settings', route: '/admin/manage-general-settings' },
+        { id: 'configurations-settings', title: 'Configurations Settings', route: '/admin/manage-configurations-settings' },
+        { id: 'registration-form-setting', title: 'Registration Form Setting', route: '/admin/manage-registration-form-settings' },
+        { id: 'currency-settings', title: 'Currency Settings', route: '/admin/manage-currency-settings' },
+        { id: 'payment-gateways', title: 'Payment Gateways', route: '/admin/manage-payment-gateways' },
+        { id: 'language-settings', title: 'Language Settings', route: '/admin/manage-language-settings' },
+        { id: 'batch-setting', title: 'Batch Setting', route: '/admin/manage-batch-settings' },
+        { id: 'discipline-setting', title: 'Discipline Setting', route: '/admin/manage-discipline-settings' },
+        { id: 'course-degree-setting', title: 'Course/Degree Setting', route: '/admin/manage-course-settings' },
+        { id: 'passing-year', title: 'Passing Year', route: '/admin/manage-passing-year-settings' },
+        { id: 'colleges', title: 'Colleges', route: '/admin/manage-college-settings' },
+        { id: 'email-template', title: 'Email Template', route: '/admin/manage-application-email-templates' },
       ],
     },
   ],
 };
 
-// Feed Posts Data (1:1 with Screenshot alumni.vcsguuhf.ac.in/home)
+/**
+ * Universal Administrator Role Detector
+ * Returns true if the user has admin role by flag, role ID (Laravel role=1), role name, or email.
+ */
+export function isUserAdmin(user) {
+  if (!user) return false;
+  if (user.isAdmin === true) return true;
+  if (user.role === 1 || user.role === '1') return true;
+  if (
+    typeof user.role === 'string' &&
+    (user.role.toLowerCase().includes('admin') ||
+      user.role.toLowerCase().includes('director') ||
+      user.role.toLowerCase().includes('super'))
+  ) {
+    return true;
+  }
+  if (
+    typeof user.role_name === 'string' &&
+    (user.role_name.toLowerCase().includes('admin') ||
+      user.role_name.toLowerCase().includes('director'))
+  ) {
+    return true;
+  }
+  if (
+    typeof user.email === 'string' &&
+    (user.email.toLowerCase().includes('admin') ||
+      user.email.toLowerCase().includes('director'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function getSidebarNav(user) {
+  if (isUserAdmin(user)) {
+    return ADMIN_SIDEBAR_NAV;
+  }
+  return ALUMNI_SIDEBAR_NAV;
+}
+
 export const ADMIN_FEED_POSTS = [
   {
     id: 'post-1',
@@ -236,7 +477,6 @@ export const ADMIN_FEED_POSTS = [
   },
 ];
 
-// Jobs/Internships Widget (1:1 with Screenshot)
 export const ADMIN_WIDGET_JOBS = [
   {
     id: 'job-1',
@@ -250,7 +490,6 @@ export const ADMIN_WIDGET_JOBS = [
   },
 ];
 
-// Notices Widget (1:1 with Screenshot)
 export const ADMIN_WIDGET_NOTICES = [
   {
     id: 'notice-1',
@@ -270,7 +509,6 @@ export const ADMIN_WIDGET_NOTICES = [
   },
 ];
 
-// Latest News Widget (1:1 with Screenshot)
 export const ADMIN_WIDGET_NEWS = [
   {
     id: 'news-1',
@@ -296,7 +534,6 @@ export const ADMIN_DASHBOARD_METRICS = {
   },
 };
 
-// Event Categories (1:1 with Screenshot alumni.vcsguuhf.ac.in/admin/event/category)
 export const DEFAULT_EVENT_CATEGORIES = [
   { id: '1', name: 'Games', eventCount: 1 },
   { id: '2', name: 'Webinors', eventCount: 2 },

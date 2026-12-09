@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,10 +16,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
+import { settingsApi } from '../services/api';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// 5 Real Albums matching Web Screenshot 1 (media_1794223194273_787c20f1.png)
 const ALBUMS = [
   {
     id: 'alb-1',
@@ -116,6 +116,37 @@ export default function GalleryScreen() {
   const [activeTab, setActiveTab] = useState('photos'); // 'photos' | 'youtube' | 'social'
   const [selectedAlbum, setSelectedAlbum] = useState(null);
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
+  const [albumsList, setAlbumsList] = useState(ALBUMS);
+
+  useEffect(() => {
+    settingsApi.getPublicSettings()
+      .then((res) => {
+        const galleries = res?.data?.photo_galleries;
+        if (Array.isArray(galleries) && galleries.length > 0) {
+          const validPhotos = galleries.filter(
+            (g) => g && typeof g.photo === 'string' && g.photo.startsWith('http')
+          );
+          if (validPhotos.length > 0) {
+            const liveAlbum = {
+              id: 'alb-live',
+              title: 'Official Campus Gallery',
+              subtitle: 'Official photographs from VCSG UUHF portal',
+              photoCount: validPhotos.length,
+              cover: { uri: validPhotos[0].photo },
+              photos: validPhotos.map((g, idx) => ({
+                id: `live-photo-${g.id || idx}`,
+                title: `Campus Gallery Photo ${idx + 1}`,
+                image: { uri: g.photo },
+              })),
+            };
+            setAlbumsList([liveAlbum, ...ALBUMS]);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to fetch public galleries:', err);
+      });
+  }, []);
 
   const handleOpenVideo = (url) => {
     Linking.openURL(url).catch(() => {
@@ -125,7 +156,7 @@ export default function GalleryScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Top Navbar */}
+      
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
         <TouchableOpacity
           style={styles.backBtn}
@@ -146,16 +177,14 @@ export default function GalleryScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ========================================================
-            1. HERO SECTION (1:1 Web Screenshot 1)
-            ======================================================== */}
+        
         <LinearGradient
           colors={['#071D3F', '#0B3B82', '#144B9B']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroBanner}
         >
-          {/* Badge */}
+          
           <View style={styles.heroPillBadge}>
             <Ionicons name="camera-outline" size={13} color="#F7D58B" />
             <Text style={styles.heroPillText}>VISUAL MEMORIES & ARCHIVE</Text>
@@ -167,23 +196,16 @@ export default function GalleryScreen() {
             academic research, and mountain-campus memories.
           </Text>
 
-          {/* Action Row */}
+          
           <View style={styles.heroActionRow}>
             <View style={styles.browsePill}>
               <Text style={styles.browsePillText}>Browse Albums</Text>
               <Ionicons name="arrow-down" size={13} color="#071D3F" />
             </View>
-
-            <View style={styles.breadcrumbChip}>
-              <Ionicons name="home-outline" size={12} color="#94A3B8" />
-              <Text style={styles.breadcrumbChipText}>Home / Photo & Video Gallery</Text>
-            </View>
           </View>
         </LinearGradient>
 
-        {/* ========================================================
-            2. TABS BAR (1:1 Web Screenshot 1)
-            ======================================================== */}
+        
         <View style={styles.tabBarWrap}>
           <TouchableOpacity
             style={[styles.tabPill, activeTab === 'photos' && styles.tabPillActive]}
@@ -261,29 +283,27 @@ export default function GalleryScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ========================================================
-            3. TAB CONTENT
-            ======================================================== */}
+        
         {activeTab === 'photos' && (
           <View style={styles.albumsGrid}>
-            {ALBUMS.map((alb) => (
+            {albumsList.map((alb) => (
               <TouchableOpacity
                 key={alb.id}
                 style={styles.albumCard}
                 onPress={() => setSelectedAlbum(alb)}
                 activeOpacity={0.9}
               >
-                {/* Cover Image */}
+                
                 <View style={styles.albumCoverWrap}>
                   <Image source={alb.cover} style={styles.albumCoverImg} resizeMode="cover" />
-                  {/* Floating Photo Count Badge */}
+                  
                   <View style={styles.photoCountBadge}>
                     <Ionicons name="camera" size={12} color="#FFFFFF" />
                     <Text style={styles.photoCountText}>{alb.photoCount} Photos</Text>
                   </View>
                 </View>
 
-                {/* Meta details */}
+                
                 <View style={styles.albumMeta}>
                   <Text style={styles.albumTitle} numberOfLines={2}>
                     {alb.title}
@@ -347,9 +367,7 @@ export default function GalleryScreen() {
         )}
       </ScrollView>
 
-      {/* ========================================================
-          ALBUM COLLECTION MODAL
-          ======================================================== */}
+      
       <Modal
         visible={!!selectedAlbum}
         transparent={false}
@@ -402,9 +420,7 @@ export default function GalleryScreen() {
         )}
       </Modal>
 
-      {/* ========================================================
-          FULLSCREEN LIGHTBOX ZOOM MODAL
-          ======================================================== */}
+      
       <Modal
         visible={!!lightboxPhoto}
         transparent={true}

@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { COLORS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import { feedApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -85,7 +86,7 @@ export default function CreateStoryScreen() {
     }
   };
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     if (!title.trim()) {
       Alert.alert('Required Field', 'Please enter a title for your story.');
       return;
@@ -96,8 +97,13 @@ export default function CreateStoryScreen() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      await feedApi.createStory({
+        title: title.trim(),
+        body: description.trim(),
+        thumbnail: coverImage || null,
+      });
+
       Alert.alert(
         'Story Submitted!',
         `"${title}" has been submitted successfully and is now saved in your stories list.`,
@@ -112,14 +118,19 @@ export default function CreateStoryScreen() {
           },
         ]
       );
-    }, 600);
+    } catch (err) {
+      console.warn('Failed to submit story:', err);
+      Alert.alert('Submission Error', 'Failed to publish story. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -148,15 +159,15 @@ export default function CreateStoryScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 50 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Page Header */}
+        
         <View style={styles.pageHeaderRow}>
           <Text style={styles.pageTitle}>Add Story</Text>
-          <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/stories/create</Text>
+          <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/stories/create</Text>
         </View>
 
-        {/* Main Card */}
+        
         <View style={styles.cardContainer}>
-          {/* 1. Title * */}
+          
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>
               Title <Text style={{ color: '#EF4444' }}>*</Text>
@@ -170,13 +181,13 @@ export default function CreateStoryScreen() {
             />
           </View>
 
-          {/* 2. Description * with Toolbar */}
+          
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>
               Description <Text style={{ color: '#EF4444' }}>*</Text>
             </Text>
 
-            {/* Rich Text Editor Toolbar */}
+            
             <View style={styles.toolbarBox}>
               <TouchableOpacity
                 style={[styles.toolBtn, activeFormat.bold && styles.toolBtnActive]}
@@ -230,7 +241,7 @@ export default function CreateStoryScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Multiline Input Area */}
+            
             <TextInput
               style={styles.textArea}
               placeholder="Write description..."
@@ -242,7 +253,7 @@ export default function CreateStoryScreen() {
             />
           </View>
 
-          {/* 3. Upload Image (jpg,jpeg,png) * */}
+          
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>
               Upload Image (jpg,jpeg,png) <Text style={{ color: '#EF4444' }}>*</Text>
@@ -285,7 +296,7 @@ export default function CreateStoryScreen() {
             )}
           </View>
 
-          {/* 4. Action Buttons */}
+          
           <View style={styles.actionBtnRow}>
             <TouchableOpacity
               style={styles.publishBtn}

@@ -15,35 +15,25 @@ import { UNIVERSITY_INFO } from '../../constants/mockData';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-/**
- * VCSG UUHF PREMIUM ORBITAL PRELOADER
- * Pixel-perfect mobile adaptation of the website's orbital preloader.
- * 5 independent counter-rotating concentric orbital rings with glowing nodes
- * and breathing academic university crest.
- */
 export default function OrbitalPreloader({
   visible = true,
   fullscreen = true,
   statusText = 'LOADING . . .',
 }) {
-  // Rotations for 5 orbital rings
-  const rotate1 = useRef(new Animated.Value(0)).current; // 7.5s Clockwise (Primary Blue)
-  const rotate2 = useRef(new Animated.Value(0)).current; // 6.0s Counter-Clockwise (Cyan)
-  const rotate3 = useRef(new Animated.Value(0)).current; // 9.0s Clockwise (Gold)
-  const rotate4 = useRef(new Animated.Value(0)).current; // 7.5s Counter-Clockwise (Purple)
-  const rotate5 = useRef(new Animated.Value(0)).current; // 5.0s Clockwise (Emerald)
+  const rotate1 = useRef(new Animated.Value(0)).current;
+  const rotate2 = useRef(new Animated.Value(0)).current;
+  const rotate3 = useRef(new Animated.Value(0)).current;
+  const rotate4 = useRef(new Animated.Value(0)).current;
+  const rotate5 = useRef(new Animated.Value(0)).current;
 
-  // Breathing pulse for center logo & halo
   const breatheAnim = useRef(new Animated.Value(1)).current;
   const haloAnim = useRef(new Animated.Value(1)).current;
 
-  // Dots bounce
   const dot1Anim = useRef(new Animated.Value(0)).current;
   const dot2Anim = useRef(new Animated.Value(0)).current;
   const dot3Anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // 1. Ring 1: Clockwise 7.5s
     const anim1 = Animated.loop(
       Animated.timing(rotate1, {
         toValue: 1,
@@ -53,7 +43,6 @@ export default function OrbitalPreloader({
       })
     );
 
-    // 2. Ring 2: Counter-Clockwise 6.0s
     const anim2 = Animated.loop(
       Animated.timing(rotate2, {
         toValue: -1,
@@ -63,7 +52,6 @@ export default function OrbitalPreloader({
       })
     );
 
-    // 3. Ring 3: Clockwise 9.0s
     const anim3 = Animated.loop(
       Animated.timing(rotate3, {
         toValue: 1,
@@ -73,7 +61,6 @@ export default function OrbitalPreloader({
       })
     );
 
-    // 4. Ring 4: Counter-Clockwise 7.5s
     const anim4 = Animated.loop(
       Animated.timing(rotate4, {
         toValue: -1,
@@ -83,7 +70,6 @@ export default function OrbitalPreloader({
       })
     );
 
-    // 5. Ring 5: Clockwise 5.0s
     const anim5 = Animated.loop(
       Animated.timing(rotate5, {
         toValue: 1,
@@ -176,7 +162,7 @@ export default function OrbitalPreloader({
   const content = (
     <View style={[styles.root, fullscreen && styles.fullscreenRoot]}>
       <StatusBar style="dark" backgroundColor="transparent" translucent />
-      {/* Background Soft Academic Gradient */}
+      
       <LinearGradient
         colors={['#FFFFFF', '#F0F6FF', '#E6EFFF', '#F8FBFF']}
         start={{ x: 0.5, y: 0 }}
@@ -184,9 +170,9 @@ export default function OrbitalPreloader({
         style={StyleSheet.absoluteFillObject}
       />
 
-      {/* Main Orbital Stage (300 x 300) */}
+      
       <View style={styles.orbitalStage}>
-        {/* Soft Ambient Radial Blur Glow */}
+        
         <Animated.View
           style={[
             styles.ambientGlow,
@@ -196,7 +182,7 @@ export default function OrbitalPreloader({
           ]}
         />
 
-        {/* --- RING 1: Outer Primary Academic Blue (#2F80ED) | 270px --- */}
+        
         <Animated.View
           style={[
             styles.ringBase,
@@ -204,13 +190,13 @@ export default function OrbitalPreloader({
             { transform: [{ rotate: spin1 }] },
           ]}
         >
-          {/* Orbital Node Dot */}
+          
           <View style={[styles.nodeDot, styles.node1]}>
             <View style={styles.nodeInnerWhite} />
           </View>
         </Animated.View>
 
-        {/* --- RING 2: Vibrant Cyan (#06B6D4) | 234px --- */}
+        
         <Animated.View
           style={[
             styles.ringBase,
@@ -223,7 +209,7 @@ export default function OrbitalPreloader({
           </View>
         </Animated.View>
 
-        {/* --- RING 3: Academic Gold (#C89933) | 196px --- */}
+        
         <Animated.View
           style={[
             styles.ringBase,
@@ -236,7 +222,7 @@ export default function OrbitalPreloader({
           </View>
         </Animated.View>
 
-        {/* --- RING 4: Royal Purple (#8B5CF6) | 162px --- */}
+        
         <Animated.View
           style={[
             styles.ringBase,
@@ -249,7 +235,7 @@ export default function OrbitalPreloader({
           </View>
         </Animated.View>
 
-        {/* --- RING 5: Emerald Green (#10B981) | 132px --- */}
+        
         <Animated.View
           style={[
             styles.ringBase,
@@ -262,7 +248,7 @@ export default function OrbitalPreloader({
           </View>
         </Animated.View>
 
-        {/* Center Logo Stage & Halo */}
+        
         <Animated.View
           style={[
             styles.logoContainer,
@@ -281,7 +267,7 @@ export default function OrbitalPreloader({
           </View>
         </Animated.View>
 
-        {/* Status Text at Bottom */}
+        
         <View style={styles.statusBox}>
           <Text style={styles.statusText}>{statusText}</Text>
         </View>

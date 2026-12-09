@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,28 +9,84 @@ import {
   Linking,
   Dimensions,
   Share,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
-import { EVENTS_PAGE_DATA } from '../constants/eventsData';
+import { feedApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const getTimeAgo = (dateStr) => {
+  if (!dateStr) return '1 year ago';
+  try {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffSec = Math.max(0, Math.floor((now - date) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDays = Math.floor(diffHr / 24);
+    if (diffDays < 7) return `${diffDays}d ago`;
+    const diffWeeks = Math.floor(diffDays / 7);
+    if (diffDays < 30) return `${diffWeeks} ${diffWeeks === 1 ? 'week' : 'weeks'} ago`;
+    const diffMonths = Math.floor(diffDays / 30);
+    if (diffDays < 365) return `${diffMonths} ${diffMonths === 1 ? 'month' : 'months'} ago`;
+    const diffYears = Math.floor(diffDays / 365);
+    return `${diffYears} ${diffYears === 1 ? 'year' : 'years'} ago`;
+  } catch (e) {
+    return '1 year ago';
+  }
+};
 
 export default function StoryDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
-  // Find story by ID, default to story-4 (From Campus Dreams to Professional Impact)
-  const storyId = params.id || 'story-4';
-  const story =
-    EVENTS_PAGE_DATA.stories.find((s) => s.id === storyId) ||
-    EVENTS_PAGE_DATA.stories[3]; // fallback to story-4
+  const [story, setStory] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDetail = async () => {
+      try {
+        if (params.id) {
+          const res = await feedApi.getStoryDetail(params.id);
+          const data = res?.data || res;
+          if (data && data.title) {
+            setStory({
+              id: data.id,
+              title: data.title,
+              author: data.author?.name || data.user?.name || 'Alumni Member',
+              batch: data.author?.batch_year ? `Batch ${data.author.batch_year}` : 'Alumni',
+              category: 'Alumni Reflections',
+              date: getTimeAgo(data.created_at),
+              readTime: '3 min read',
+              image: (typeof data.thumbnail === 'string' && data.thumbnail.startsWith('http'))
+                ? { uri: data.thumbnail }
+                : require('../../assets/icon.png'),
+              body: data.body ? data.body.replace(/<[^>]*>/g, '') : '',
+              url: `https://alumni.nccfdemo.com/stories/${data.slug || data.id}`,
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load story detail:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDetail();
+  }, [params.id]);
 
   const handleShare = async () => {
+    if (!story) return;
     try {
       await Share.share({
         message: `${story.title} by ${story.author || 'VCSG UUHF Alumni'}. Read full story: ${story.url}`,
@@ -43,14 +99,53 @@ export default function StoryDetailScreen() {
   };
 
   const handleOpenWeb = () => {
-    if (story.url) {
+    if (story?.url) {
       Linking.openURL(story.url);
     }
   };
 
+  if (loading) {
+    return (
+      <View style={[styles.screen, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#0B3B82" />
+        <Text style={{ marginTop: 14, color: '#64748B', fontSize: 14, fontWeight: '500' }}>
+          Loading story details...
+        </Text>
+      </View>
+    );
+  }
+
+  if (!story) {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.topNav, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
+          <TouchableOpacity style={styles.navBtn} onPress={() => router.back()} activeOpacity={0.8}>
+            <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>Story Details</Text>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <Ionicons name="book-outline" size={54} color="#94A3B8" />
+          <Text style={{ fontSize: 18, fontWeight: '700', color: '#1E293B', marginTop: 12 }}>
+            Story Not Found
+          </Text>
+          <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+            The requested story could not be found or has been removed from the portal.
+          </Text>
+          <TouchableOpacity
+            style={{ marginTop: 20, backgroundColor: '#0B3B82', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 8 }}
+            onPress={() => router.back()}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
-      {/* Top Nav Bar */}
+      
       <View style={[styles.topNav, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
         <TouchableOpacity
           style={styles.navBtn}
@@ -79,9 +174,7 @@ export default function StoryDetailScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ========================================================
-            1. MAGAZINE ARTICLE HERO (Centered Editorial)
-           ======================================================== */}
+        
         <View style={styles.heroWrap}>
           <LinearGradient
             colors={['#071D3F', '#0B3B82', '#1558B0']}
@@ -91,7 +184,7 @@ export default function StoryDetailScreen() {
           />
 
           <View style={styles.heroInner}>
-            {/* Eyebrow Badge: ALUMNI STORY & CHRONICLE */}
+            
             <View style={styles.eyebrowBadgePill}>
               <Ionicons name="brush-outline" size={12} color="#F7D58B" style={{ marginRight: 6 }} />
               <Text style={styles.eyebrowBadgeText}>
@@ -99,10 +192,10 @@ export default function StoryDetailScreen() {
               </Text>
             </View>
 
-            {/* Main Article Title */}
+            
             <Text style={styles.heroArticleTitle}>{story.title}</Text>
 
-            {/* Author, Batch & Date Meta Row */}
+            
             <View style={styles.metaRow}>
               {story.author && (
                 <View style={styles.authorBadge}>
@@ -124,60 +217,43 @@ export default function StoryDetailScreen() {
                 <Text style={styles.dateMetaText}>{story.date}</Text>
               </View>
             </View>
-
-            {/* Breadcrumb Row */}
-            <View style={styles.breadcrumbRow}>
-              <TouchableOpacity onPress={() => router.navigate('/(tabs)')}>
-                <Ionicons name="home" size={12} color="#94A3B8" />
-              </TouchableOpacity>
-              <Text style={styles.breadcrumbSlash}>/</Text>
-              <TouchableOpacity onPress={() => router.navigate('/(tabs)/events')}>
-                <Text style={styles.breadcrumbLink}>Stories</Text>
-              </TouchableOpacity>
-              <Text style={styles.breadcrumbSlash}>/</Text>
-              <Text style={styles.breadcrumbActive} numberOfLines={1}>
-                {story.title}
-              </Text>
-            </View>
           </View>
 
           <View style={styles.heroBottomArch} />
         </View>
 
-        {/* ========================================================
-            2. MAIN ARTICLE PROSE & CONTENT
-           ======================================================== */}
+        
         <View style={styles.mainContent}>
-          {/* Main Feature Image Banner */}
+          
           <View style={styles.featureImageCard}>
             <Image source={story.image} style={styles.featureImage} resizeMode="cover" />
           </View>
 
-          {/* Editorial Prose Body */}
+          
           <View style={styles.proseCard}>
-            {/* Paragraph 1 */}
+            
             {story.paragraphs && story.paragraphs[0] && (
               <Text style={styles.proseParagraph}>{story.paragraphs[0]}</Text>
             )}
 
-            {/* Paragraph 2 */}
+            
             {story.paragraphs && story.paragraphs[1] && (
               <Text style={styles.proseParagraph}>{story.paragraphs[1]}</Text>
             )}
 
-            {/* Pull Quote Block */}
+            
             {story.quote && (
               <View style={styles.pullQuoteBox}>
                 <Text style={styles.pullQuoteText}>{story.quote}</Text>
               </View>
             )}
 
-            {/* Paragraph 3 / Conclusion */}
+            
             {story.ending && (
               <Text style={styles.proseParagraph}>{story.ending}</Text>
             )}
 
-            {/* Bottom Actions Row */}
+            
             <View style={styles.divider} />
             <View style={styles.bottomNavRow}>
               <TouchableOpacity
@@ -248,7 +324,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
-  /* HERO */
+  
   heroWrap: {
     position: 'relative',
     paddingHorizontal: SPACING.lg,

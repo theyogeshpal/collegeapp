@@ -1,18 +1,57 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, ScrollView, Linking, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { COMMUNITY_NEWS } from '../../constants/mockData';
 import SectionHeader from '../common/SectionHeader';
+import { newsNoticeApi } from '../../services/api';
 
 export default function LatestNews() {
   const router = useRouter();
+  const [newsList, setNewsList] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchNews = async () => {
+      try {
+        const res = await newsNoticeApi.getNews();
+        const raw = res?.data || res || [];
+        const list = Array.isArray(raw) ? raw : (raw.data || []);
+        if (isMounted) {
+          const mapped = list.slice(0, 5).map((item) => {
+            const d = item.created_at ? new Date(item.created_at) : new Date();
+            const validImg = (typeof item.image === 'string' && item.image.startsWith('http'))
+              ? { uri: item.image }
+              : require('../../../assets/icon.png');
+            return {
+              id: item.id,
+              title: item.title || 'University News',
+              category: item.category?.name || item.category || 'Gazette',
+              date: d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+              image: validImg,
+              actionText: 'Read Full Story',
+            };
+          });
+          setNewsList(mapped);
+        }
+      } catch (err) {
+        console.warn('Failed to load home latest news:', err);
+        if (isMounted) setNewsList([]);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+    fetchNews();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleNewsPress = (item) => {
     router.push({
       pathname: '/news-detail',
-      params: { id: item.id || 'news-1' },
+      params: { id: item.id },
     });
   };
 
@@ -20,9 +59,21 @@ export default function LatestNews() {
     router.navigate('/(tabs)/hub');
   };
 
+  if (loading) {
+    return (
+      <View style={[styles.container, { paddingVertical: 24, alignItems: 'center' }]}>
+        <ActivityIndicator size="small" color="#0B3B82" />
+      </View>
+    );
+  }
+
+  if (newsList.length === 0) {
+    return null;
+  }
+
   return (
     <View style={styles.container}>
-      {/* 1. Header with Scholar Icon and Explore All Action */}
+      
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <SectionHeader
@@ -44,20 +95,20 @@ export default function LatestNews() {
         </TouchableOpacity>
       </View>
 
-      {/* 2. Horizontal Scrollable Cards matching Website Screenshot */}
+      
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollList}
       >
-        {(COMMUNITY_NEWS || []).map((news) => (
+        {newsList.map((news) => (
           <TouchableOpacity
             key={news.id}
             style={styles.newsCard}
             activeOpacity={0.88}
             onPress={() => handleNewsPress(news)}
           >
-            {/* Top Thumbnail with Floating Date Pill on Bottom-Right */}
+            
             <View style={styles.thumbWrapper}>
               <Image source={news.image} style={styles.thumbnail} resizeMode="cover" />
               <View style={styles.datePill}>
@@ -66,19 +117,19 @@ export default function LatestNews() {
               </View>
             </View>
 
-            {/* Bottom Content Area: Category + Title + Action Link (NO description as per web) */}
+            
             <View style={styles.detailsColumn}>
-              {/* Category Pill Tag */}
+              
               <View style={styles.categoryBadgeWrap}>
                 <Text style={styles.categoryBadge}>{news.category}</Text>
               </View>
 
-              {/* News Title */}
+              
               <Text style={styles.newsTitle} numberOfLines={2}>
                 {news.title}
               </Text>
 
-              {/* Action Link matching web */}
+              
               <View style={styles.readArticleRow}>
                 <Text style={styles.readArticleText}>{news.actionText || 'Read Full Article'}</Text>
                 <Ionicons name="arrow-forward" size={12} color="#1558B0" />

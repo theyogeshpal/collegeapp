@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,11 +11,18 @@ import {
   StatusBar,
   Linking,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ALL_SHARE_OPPORTUNITIES } from '../constants/opportunitiesData';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { jobsApi } from '../services/api';
+import {
+  mapJobCategory,
+  mapEmployeeStatus,
+  formatDeadlineDate,
+} from '../constants/opportunitiesData';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -29,12 +36,84 @@ export default function OpportunityDetailScreen() {
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  // Find job post
-  const opportunity =
-    ALL_SHARE_OPPORTUNITIES.find((j) => j.id === id || j.slug === slug) ||
-    ALL_SHARE_OPPORTUNITIES[0];
+  const [opportunity, setOpportunity] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDetail = async () => {
+      try {
+        if (id) {
+          // Check local storage first if it is a local opportunity ID
+          if (String(id).startsWith('opp-')) {
+            try {
+              const storedStr = await AsyncStorage.getItem('@vcsg_my_opportunities');
+              if (storedStr) {
+                const list = JSON.parse(storedStr);
+                const found = list.find((item) => String(item.id) === String(id));
+                if (found) {
+                  setOpportunity(found);
+                  setLoading(false);
+                  return;
+                }
+              }
+            } catch (e) {
+              console.warn('Local storage read error:', e);
+            }
+          }
+
+          // Otherwise fetch from API
+          try {
+            const res = await jobsApi.getJobDetail(id);
+            const data = res?.data || res;
+            if (data && data.title) {
+              setOpportunity({
+                id: data.id,
+                title: data.title,
+                company: data.company_name || (data.title ? data.title.replace(/^Internship to /i, '') : 'Alumni Organization'),
+                companyLogo: (typeof data.company_logo === 'string' && data.company_logo.startsWith('http')) ? { uri: data.company_logo } : null,
+                category: mapJobCategory(data.category, data.job_category),
+                employeeStatus: mapEmployeeStatus(data.employee_status),
+                salary: data.salary ? (data.salary.startsWith('Rs') || data.salary.startsWith('₹') ? data.salary : `₹${data.salary}`) : 'Negotiable',
+                location: data.location || 'Uttarakhand / Remote',
+                applicationDeadline: formatDeadlineDate(data.application_deadline),
+                postLink: data.post_link || null,
+                jobContext: data.job_context ? data.job_context.replace(/<[^>]*>/g, '') : '',
+                jobResponsibility: data.job_responsibility ? data.job_responsibility.replace(/<[^>]*>/g, '') : '',
+                educationalRequirements: data.educational_requirements ? data.educational_requirements.replace(/<[^>]*>/g, '') : '',
+                additionalRequirements: data.additional_requirements ? data.additional_requirements.replace(/<[^>]*>/g, '') : '',
+                contactPerson: data.contact_person || 'HR Department',
+                contactNumber: data.contact_number || '-',
+              });
+              return;
+            }
+          } catch (apiErr) {
+            console.warn('API getJobDetail error, checking local storage:', apiErr);
+          }
+
+          // Fallback: check local storage for any matching id
+          try {
+            const storedStr = await AsyncStorage.getItem('@vcsg_my_opportunities');
+            if (storedStr) {
+              const list = JSON.parse(storedStr);
+              const found = list.find((item) => String(item.id) === String(id) || item.slug === slug);
+              if (found) {
+                setOpportunity(found);
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+      } catch (err) {
+        console.warn('Failed to load opportunity detail:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDetail();
+  }, [id]);
 
   const handleApply = async () => {
+    if (!opportunity) return;
     if (opportunity.postLink) {
       try {
         const can = await Linking.canOpenURL(opportunity.postLink);
@@ -43,7 +122,6 @@ export default function OpportunityDetailScreen() {
           return;
         }
       } catch (e) {
-        // Fallback
       }
     }
     Alert.alert(
@@ -64,11 +142,50 @@ export default function OpportunityDetailScreen() {
     );
   };
 
+  if (loading) {
+    return (
+      <View style={[styles.screen, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#0B3B82" />
+        <Text style={{ marginTop: 14, color: '#64748B', fontSize: 14, fontWeight: '500' }}>
+          Loading opportunity details...
+        </Text>
+      </View>
+    );
+  }
+
+  if (!opportunity) {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.topBar, { paddingTop: topInset + 10 }]}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={20} color="#0B3B82" />
+          </TouchableOpacity>
+          <Text style={styles.topBarTitle}>Opportunity Details</Text>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <Ionicons name="briefcase-outline" size={54} color="#94A3B8" />
+          <Text style={{ fontSize: 18, fontWeight: '700', color: '#1E293B', marginTop: 12 }}>
+            Opportunity Not Found
+          </Text>
+          <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+            The requested job posting or placement opportunity is no longer available.
+          </Text>
+          <TouchableOpacity
+            style={{ marginTop: 20, backgroundColor: '#0B3B82', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 8 }}
+            onPress={() => router.back()}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -97,7 +214,7 @@ export default function OpportunityDetailScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 50 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header Hero Card */}
+        
         <View style={styles.heroCard}>
           <View style={styles.heroHeaderRow}>
             <Image source={opportunity.companyLogo} style={styles.companyLogo} resizeMode="contain" />
@@ -107,7 +224,7 @@ export default function OpportunityDetailScreen() {
             </View>
           </View>
 
-          {/* Badges Row */}
+          
           <View style={styles.badgeRow}>
             <View style={styles.badgePill}>
               <Ionicons name="pricetag-outline" size={12} color="#0B3B82" style={{ marginRight: 4 }} />
@@ -125,7 +242,7 @@ export default function OpportunityDetailScreen() {
 
           <View style={styles.divider} />
 
-          {/* Quick Meta Grid */}
+          
           <View style={styles.metaGrid}>
             <View style={styles.metaItem}>
               <Ionicons name="location-outline" size={15} color="#64748B" style={{ marginRight: 6 }} />
@@ -140,7 +257,7 @@ export default function OpportunityDetailScreen() {
           </View>
         </View>
 
-        {/* Compensation & Benefits */}
+        
         {opportunity.compensation && (
           <View style={styles.contentSection}>
             <View style={styles.sectionHeaderRow}>
@@ -151,7 +268,7 @@ export default function OpportunityDetailScreen() {
           </View>
         )}
 
-        {/* Context */}
+        
         {opportunity.jobContext && (
           <View style={styles.contentSection}>
             <View style={styles.sectionHeaderRow}>
@@ -162,7 +279,7 @@ export default function OpportunityDetailScreen() {
           </View>
         )}
 
-        {/* Responsibility */}
+        
         {opportunity.jobResponsibility && (
           <View style={styles.contentSection}>
             <View style={styles.sectionHeaderRow}>
@@ -173,7 +290,7 @@ export default function OpportunityDetailScreen() {
           </View>
         )}
 
-        {/* Educational Requirements */}
+        
         {opportunity.educationalRequirements && (
           <View style={styles.contentSection}>
             <View style={styles.sectionHeaderRow}>
@@ -184,7 +301,7 @@ export default function OpportunityDetailScreen() {
           </View>
         )}
 
-        {/* Additional Requirements */}
+        
         {opportunity.additionalRequirements && (
           <View style={styles.contentSection}>
             <View style={styles.sectionHeaderRow}>
@@ -195,7 +312,7 @@ export default function OpportunityDetailScreen() {
           </View>
         )}
 
-        {/* Apply CTA Bar */}
+        
         <View style={styles.ctaBox}>
           <TouchableOpacity
             style={styles.applyBtn}

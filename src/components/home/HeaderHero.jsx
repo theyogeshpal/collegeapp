@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -19,15 +19,31 @@ import AppHeaderBar from '../common/AppHeaderBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-export default function HeaderHero({ onNotificationPress, onAboutPress }) {
+export default function HeaderHero({ onNotificationPress, onAboutPress, cmsData }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [activeSlide, setActiveSlide] = useState(0);
   const scrollRef = useRef(null);
 
+  const sliderImages = useMemo(() => {
+    if (cmsData?.sliders && Array.isArray(cmsData.sliders) && cmsData.sliders.length > 0) {
+      const valid = cmsData.sliders
+        .filter((s) => s.photo)
+        .map((s) => (typeof s.photo === 'string' ? { uri: s.photo } : s.photo));
+      if (valid.length > 0) return valid;
+    }
+    if (cmsData?.slider_setting?.images && Array.isArray(cmsData.slider_setting.images) && cmsData.slider_setting.images.length > 0) {
+      return cmsData.slider_setting.images.map((img) => (typeof img === 'string' ? { uri: img } : img));
+    }
+    return UNIVERSITY_INFO.sliderImages || [];
+  }, [cmsData]);
+
+  const headline = cmsData?.banner_title || cmsData?.slider_setting?.title || null;
+  const description = cmsData?.banner_description || cmsData?.slider_setting?.description || 'This portal helps alumni easily connect and manage their activities. Alumni can sign up and get approved by submitting necessary documents, which allows them to join the alumni community';
+
   // Auto-slide carousel smoothly
   useEffect(() => {
-    const imagesCount = UNIVERSITY_INFO.sliderImages?.length || 1;
+    const imagesCount = sliderImages?.length || 1;
     if (imagesCount <= 1) return;
 
     const timer = setInterval(() => {
@@ -42,24 +58,24 @@ export default function HeaderHero({ onNotificationPress, onAboutPress }) {
     }, 5000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [sliderImages]);
 
   const handleScroll = (event) => {
     const contentOffset = event.nativeEvent.contentOffset.x;
     const index = Math.round(contentOffset / SCREEN_WIDTH);
-    if (index !== activeSlide && index >= 0 && index < (UNIVERSITY_INFO.sliderImages?.length || 1)) {
+    if (index !== activeSlide && index >= 0 && index < (sliderImages?.length || 1)) {
       setActiveSlide(index);
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* 1. TOP NAVBAR: Unified academic app bar */}
+      
       <AppHeaderBar onNotificationPress={onNotificationPress} />
 
-      {/* 2. HERO BANNER: Premium Dark Academic Hero with Controlled Image Blend */}
+      
       <View style={styles.heroBanner}>
-        {/* Subtle Background Carousel with low opacity so it never clashes with text */}
+        
         <ScrollView
           ref={scrollRef}
           horizontal
@@ -69,14 +85,14 @@ export default function HeaderHero({ onNotificationPress, onAboutPress }) {
           scrollEventThrottle={16}
           style={styles.sliderScrollView}
         >
-          {UNIVERSITY_INFO.sliderImages.map((imgSource, index) => (
+          {sliderImages.map((imgSource, index) => (
             <View key={index} style={styles.slideItem}>
               <Image source={imgSource} style={styles.slideImage} resizeMode="cover" />
             </View>
           ))}
         </ScrollView>
 
-        {/* Deep Multi-stop Academic Blue Gradient Overlay (High Contrast & Luxury Finish) */}
+        
         <LinearGradient
           colors={[
             '#061838',
@@ -90,29 +106,35 @@ export default function HeaderHero({ onNotificationPress, onAboutPress }) {
           pointerEvents="none"
         />
 
-        {/* Hero Content: Pixel-Perfect Match with Live Website */}
+        
         <View style={styles.heroContentContainer} pointerEvents="box-none">
-          {/* Cultivating Excellence Tag Pill */}
+          
           <View style={styles.cultivatingPill}>
             <Ionicons name="leaf" size={11} color="#C89933" style={{ marginRight: 5 }} />
             <Text style={styles.cultivatingPillText}>CULTIVATING EXCELLENCE</Text>
           </View>
 
-          {/* Official University Reunion Headline */}
-          <Text style={styles.heroHeadline}>
-            We are the proud student of{' '}
-            <Text style={styles.vcsgText}>VCSG</Text>{' '}
-            Uttarakhand{' '}
-            <Text style={styles.universityGoldText}>University</Text>{' '}
-            of Horticulture & Forestry forever
-          </Text>
+          
+          {headline ? (
+            <Text style={styles.heroHeadline}>
+              {headline}
+            </Text>
+          ) : (
+            <Text style={styles.heroHeadline}>
+              We are the proud student of{' '}
+              <Text style={styles.vcsgText}>VCSG</Text>{' '}
+              Uttarakhand{' '}
+              <Text style={styles.universityGoldText}>University</Text>{' '}
+              of Horticulture & Forestry forever
+            </Text>
+          )}
 
-          {/* Official Portal Description */}
+          
           <Text style={styles.heroDescription} numberOfLines={3}>
-            This portal helps alumni easily connect and manage their activities. Alumni can sign up and get approved by submitting necessary documents, which allows them to join the alumni community
+            {description}
           </Text>
 
-          {/* Action Buttons: About Us & All Events */}
+          
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={styles.aboutUsBtn}
@@ -134,9 +156,9 @@ export default function HeaderHero({ onNotificationPress, onAboutPress }) {
           </View>
         </View>
 
-        {/* Modern Dot Indicators */}
+        
         <View style={styles.paginationDots} pointerEvents="none">
-          {UNIVERSITY_INFO.sliderImages.map((_, dotIdx) => (
+          {sliderImages.map((_, dotIdx) => (
             <View
               key={dotIdx}
               style={[
@@ -147,7 +169,7 @@ export default function HeaderHero({ onNotificationPress, onAboutPress }) {
           ))}
         </View>
 
-        {/* Smooth Curved Wave Cutout */}
+        
         <View style={styles.waveCutout} pointerEvents="none" />
       </View>
     </View>

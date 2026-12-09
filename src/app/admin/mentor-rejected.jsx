@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,10 +14,11 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { adminDashboardApi } from '../../services/api';
 import {
-  INITIAL_REJECTED_MENTORS,
   INITIAL_APPROVED_MENTORS,
   INITIAL_PENDING_MENTORS,
+  INITIAL_REJECTED_MENTORS,
 } from '../../constants/mentorData';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -31,13 +32,36 @@ export default function AdminMentorRejectedScreen() {
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [rejectedList, setRejectedList] = useState(INITIAL_REJECTED_MENTORS);
+  const [rejectedList, setRejectedList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(25);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
 
-  // Search filter
+  // Fetch live rejected mentors from backend
+  useEffect(() => {
+    adminDashboardApi.getMentorRequests(2).then((res) => {
+      if (res?.success && Array.isArray(res.data)) {
+        const mapped = res.data.map((item, idx) => ({
+          id: String(item.id || `mentor-rej-${idx}`),
+          createdById: item.user?.id || item.created_by || 18024,
+          createdBy: item.user?.name || item.name || 'Alumni Member',
+          areasOfMentoring: item.areas_of_mentoring || item.area_of_mentoring || 'Career Guidance',
+          anyOther: item.any_other || '',
+          menteeLevel: item.mentee_level || item.level || 'Undergraduate Students',
+          availability: item.availability || 'N/A',
+          modeOfCommunication: item.mode_of_communication || 'Online',
+          additionalInformation: item.additional_information || '',
+          status: 'Rejected',
+          reason: item.reason || 'Not approved',
+        }));
+        setRejectedList(mapped);
+      } else {
+        setRejectedList([]);
+      }
+    });
+  }, []);
+
   const filteredList = useMemo(() => {
     if (!searchQuery.trim()) return rejectedList;
     const q = searchQuery.toLowerCase().trim();
@@ -53,12 +77,18 @@ export default function AdminMentorRejectedScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent={false} />
 
-      {/* Top Academic Header */}
+      
       <View style={[styles.topHeader, { paddingTop: topInset + 6 }]}>
         <View style={styles.topHeaderContent}>
           <TouchableOpacity
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/admin');
+              }
+            }}
             activeOpacity={0.8}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
@@ -70,10 +100,14 @@ export default function AdminMentorRejectedScreen() {
             <Text style={styles.headerPageTitle}>Be a Mentor (Rejected)</Text>
           </View>
 
-          <View style={styles.adminBadge}>
-            <Ionicons name="shield-checkmark" size={13} color="#C89933" />
-            <Text style={styles.adminBadgeText}>ADMIN</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.portalNavBtn}
+            onPress={() => router.replace('/admin')}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="home-outline" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+            <Text style={styles.portalNavBtnText}>Portal</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -82,26 +116,24 @@ export default function AdminMentorRejectedScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Breadcrumb & Web Subtitle (Screenshot 5) */}
+        
         <View style={styles.subHeaderBanner}>
-          <View style={styles.breadcrumbRow}>
-            <Ionicons name="home-outline" size={13} color="#64748B" />
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbMuted}>Dashboard</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbMuted}>Be a Mentor</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbActive}>Rejected</Text>
-          </View>
           <Text style={styles.pageTitle}>Be a Mentor (Rejected)</Text>
-          <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/alumni/be_mentor/Rejected</Text>
+          <TouchableOpacity
+            style={styles.addNewMentorBtn}
+            onPress={() => router.replace('/admin/mentor-pending')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="add" size={18} color="#FFFFFF" />
+            <Text style={styles.addNewMentorBtnText}>Add New</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Top 3 Sub-Pages Tabs: Pending | Approved | Rejected */}
+        
         <View style={styles.tabsRow}>
           <TouchableOpacity
             style={styles.tabBtn}
-            onPress={() => router.push('/admin/mentor-pending')}
+            onPress={() => router.replace('/admin/mentor-pending')}
             activeOpacity={0.8}
           >
             <Ionicons name="time-outline" size={14} color="#64748B" />
@@ -112,7 +144,7 @@ export default function AdminMentorRejectedScreen() {
 
           <TouchableOpacity
             style={styles.tabBtn}
-            onPress={() => router.push('/admin/mentor-approved')}
+            onPress={() => router.replace('/admin/mentor-approved')}
             activeOpacity={0.8}
           >
             <Ionicons name="checkmark-done-outline" size={14} color="#64748B" />
@@ -132,11 +164,11 @@ export default function AdminMentorRejectedScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Main Card Container */}
+        
         <View style={styles.tableCardContainer}>
-          {/* Controls Bar: Search + Show Entries + View Toggle */}
+          
           <View style={styles.controlsBar}>
-            {/* Search Input matching Screenshot 5 */}
+            
             <View style={styles.searchBox}>
               <Ionicons name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
               <TextInput
@@ -153,7 +185,7 @@ export default function AdminMentorRejectedScreen() {
               )}
             </View>
 
-            {/* Entries Dropdown & View Mode Switcher */}
+            
             <View style={styles.rightControlsRow}>
               <View style={styles.entriesPickerWrap}>
                 <Text style={styles.entriesLabel}>Show</Text>
@@ -168,7 +200,7 @@ export default function AdminMentorRejectedScreen() {
                 <Text style={styles.entriesLabel}>entries</Text>
               </View>
 
-              {/* View Toggle */}
+              
               <View style={styles.viewToggleWrap}>
                 <TouchableOpacity
                   style={[styles.toggleBtn, viewMode === 'cards' && styles.toggleBtnActive]}
@@ -196,7 +228,7 @@ export default function AdminMentorRejectedScreen() {
             </View>
           </View>
 
-          {/* Entries dropdown */}
+          
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
@@ -222,7 +254,7 @@ export default function AdminMentorRejectedScreen() {
             </View>
           )}
 
-          {/* Results Counter */}
+          
           <View style={styles.resultsHeaderRow}>
             <Text style={styles.resultsCountText}>
               Showing {filteredList.length === 0 ? 0 : 1} to {Math.min(filteredList.length, entriesPerPage)} of{' '}
@@ -230,11 +262,11 @@ export default function AdminMentorRejectedScreen() {
             </Text>
           </View>
 
-          {/* VIEW MODE A: TABLE VIEW (Horizontal Scroll 1:1 with Screenshot 5) */}
+          
           {viewMode === 'table' ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={true} style={styles.tableScrollHorizontal}>
               <View style={styles.tableContainer}>
-                {/* Table Header Row matching Screenshot 5 */}
+                
                 <View style={styles.tableHeaderRow}>
                   <Text style={[styles.thCell, { width: 140 }]}>Created By</Text>
                   <Text style={[styles.thCell, { width: 140 }]}>Areas of Mentoring</Text>
@@ -247,7 +279,7 @@ export default function AdminMentorRejectedScreen() {
                   <Text style={[styles.thCell, { width: 100, textAlign: 'center' }]}>Status</Text>
                 </View>
 
-                {/* Table Body or Screenshot 5 Empty State */}
+                
                 {filteredList.length === 0 ? (
                   <View style={styles.emptyTableState}>
                     <Ionicons name="document-text-outline" size={32} color="#CBD5E1" />
@@ -358,7 +390,7 @@ export default function AdminMentorRejectedScreen() {
             </View>
           )}
 
-          {/* Footer Pagination match with Screenshot 5 */}
+          
           <View style={styles.paginationFooter}>
             <Text style={styles.paginationInfo}>
               Showing 0 to 0 of 0 entries
@@ -437,6 +469,19 @@ const styles = StyleSheet.create({
     color: '#C89933',
     letterSpacing: 0.5,
   },
+  portalNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  portalNavBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   scrollBody: {
     flex: 1,
   },
@@ -444,37 +489,34 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   subHeaderBanner: {
-    marginBottom: 14,
-  },
-  breadcrumbRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
-    flexWrap: 'wrap',
-  },
-  breadcrumbSlash: {
-    marginHorizontal: 6,
-    color: '#94A3B8',
-    fontSize: 12,
-  },
-  breadcrumbMuted: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  breadcrumbActive: {
-    fontSize: 12,
-    color: '#0B3B82',
-    fontWeight: '600',
+    justifyContent: 'space-between',
+    marginBottom: 16,
   },
   pageTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800',
     color: '#071D3F',
   },
-  pageSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
+  addNewMentorBtn: {
+    backgroundColor: '#0B3B82',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 8,
+    gap: 6,
+    elevation: 2,
+    shadowColor: '#071D3F',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+  },
+  addNewMentorBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13.5,
   },
   tabsRow: {
     flexDirection: 'row',

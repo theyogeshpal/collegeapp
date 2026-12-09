@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import { UNIVERSITY_INFO } from '../constants/mockData';
+import { authApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -56,6 +57,22 @@ const BATCHES = [
 export default function RegisterScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+
+  const [collegesList, setCollegesList] = useState(COLLEGES);
+  const [coursesList, setCoursesList] = useState(DEGREES);
+  const [disciplinesList, setDisciplinesList] = useState(DISCIPLINES);
+  const [batchesList, setBatchesList] = useState(BATCHES);
+
+  useEffect(() => {
+    authApi.getRegistrationDropdowns().then((res) => {
+      if (res?.data) {
+        if (res.data.colleges?.length) setCollegesList(res.data.colleges.map((c) => c.name));
+        if (res.data.courses?.length) setCoursesList(res.data.courses.map((c) => c.name));
+        if (res.data.disciplines?.length) setDisciplinesList(res.data.disciplines.map((d) => d.name));
+        if (res.data.batches?.length) setBatchesList(res.data.batches.map((b) => b.name));
+      }
+    });
+  }, []);
 
   // Form State
   const [fullName, setFullName] = useState('');
@@ -121,6 +138,16 @@ export default function RegisterScreen() {
       return;
     }
 
+    authApi.register({
+      name: fullName.trim(),
+      mobile: phone.trim(),
+      email: email.trim(),
+      password,
+      password_confirmation: confirmPassword,
+      college_id: 1,
+      gender,
+    });
+
     Alert.alert(
       'Registration Submitted!',
       `Dear ${fullName}, your alumni registration dossier has been submitted to the university registrar office for verification.\n\nYou will receive confirmation via SMS and Email at ${email}.`,
@@ -139,7 +166,7 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
     >
-      {/* 1. TOP NAVBAR */}
+      
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -168,7 +195,7 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. UNIVERSITY BRANDING HERO HEADER */}
+        
         <LinearGradient
           colors={['#071D3F', '#0B3B82', '#1558B0']}
           start={{ x: 0, y: 0 }}
@@ -197,7 +224,7 @@ export default function RegisterScreen() {
             Register now to connect with alumni, batchmates, and faculty across Bharsar & Ranichauri campuses.
           </Text>
 
-          {/* 3 Quick Badges from the Left Web Column */}
+          
           <View style={styles.featurePillsRow}>
             <View style={styles.featurePill}>
               <Ionicons name="card-outline" size={12} color="#F7D58B" style={{ marginRight: 4 }} />
@@ -216,7 +243,7 @@ export default function RegisterScreen() {
           </View>
         </LinearGradient>
 
-        {/* 3. MAIN REGISTRATION FORM CARD */}
+        
         <View style={styles.formCard}>
           <View style={styles.formHeaderRow}>
             <View style={styles.createAccountBadge}>
@@ -234,7 +261,7 @@ export default function RegisterScreen() {
             Fill in your academic and personal credentials to register for the portal.
           </Text>
 
-          {/* FIELD 1: FULL NAME */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="person-outline" size={12} color="#0B3B82" /> Full Name<Text style={styles.req}>*</Text>
@@ -248,7 +275,7 @@ export default function RegisterScreen() {
             />
           </View>
 
-          {/* FIELD 2: BATCH NAME & PASSING YEAR (2 Columns) */}
+          
           <View style={styles.rowTwoCols}>
             <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
               <Text style={styles.inputLabel}>
@@ -279,7 +306,7 @@ export default function RegisterScreen() {
             </View>
           </View>
 
-          {/* FIELD 3: PHONE NUMBER */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="call-outline" size={12} color="#0B3B82" /> Phone Number<Text style={styles.req}>*</Text>
@@ -294,7 +321,7 @@ export default function RegisterScreen() {
             />
           </View>
 
-          {/* FIELD 4: EMAIL ADDRESS */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="mail-outline" size={12} color="#0B3B82" /> Email Address<Text style={styles.req}>*</Text>
@@ -310,7 +337,7 @@ export default function RegisterScreen() {
             />
           </View>
 
-          {/* FIELD 5: COLLEGE NAME (Select) */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="business-outline" size={12} color="#0B3B82" /> College Name<Text style={styles.req}>*</Text>
@@ -334,7 +361,7 @@ export default function RegisterScreen() {
             </ScrollView>
           </View>
 
-          {/* FIELD 6: COURSE / DEGREE */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="school-outline" size={12} color="#0B3B82" /> Course / Degree<Text style={styles.req}>*</Text>
@@ -358,7 +385,7 @@ export default function RegisterScreen() {
             </ScrollView>
           </View>
 
-          {/* FIELD 7: DISCIPLINE */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="leaf-outline" size={12} color="#0B3B82" /> Discipline<Text style={styles.req}>*</Text>
@@ -382,7 +409,7 @@ export default function RegisterScreen() {
             </ScrollView>
           </View>
 
-          {/* FIELD 8: ID NUMBER & GENDER (2 Columns) */}
+          
           <View style={styles.rowTwoCols}>
             <View style={[styles.inputGroup, { flex: 1.2, marginRight: 8 }]}>
               <Text style={styles.inputLabel}>
@@ -420,7 +447,7 @@ export default function RegisterScreen() {
             </View>
           </View>
 
-          {/* FIELD 9: PASSWORD */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="lock-closed-outline" size={12} color="#0B3B82" /> Password<Text style={styles.req}>*</Text>
@@ -447,7 +474,7 @@ export default function RegisterScreen() {
             </View>
           </View>
 
-          {/* FIELD 10: CONFIRM PASSWORD */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="shield-checkmark-outline" size={12} color="#0B3B82" /> Confirm Password<Text style={styles.req}>*</Text>
@@ -474,7 +501,7 @@ export default function RegisterScreen() {
             </View>
           </View>
 
-          {/* FIELD 11: CAPTCHA (1:1 Web Portal Math Challenge) */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               <Ionicons name="shield-outline" size={12} color="#0B3B82" /> CAPTCHA Verification<Text style={styles.req}>*</Text>
@@ -505,7 +532,7 @@ export default function RegisterScreen() {
             </View>
           </View>
 
-          {/* FIELD 12: CONSENT CHECKBOX (1:1 Web Portal Wording) */}
+          
           <TouchableOpacity
             style={styles.consentRow}
             activeOpacity={0.8}
@@ -520,7 +547,7 @@ export default function RegisterScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* SIGN UP BUTTON */}
+          
           <TouchableOpacity
             style={styles.signUpBtn}
             activeOpacity={0.85}
@@ -530,7 +557,7 @@ export default function RegisterScreen() {
             <Text style={styles.signUpBtnText}>Sign Up</Text>
           </TouchableOpacity>
 
-          {/* BOTTOM SIGN IN LINK */}
+          
           <View style={styles.bottomSignInRow}>
             <Text style={styles.bottomSignInText}>Already have an account? </Text>
             <TouchableOpacity onPress={() => router.push('/login')}>
@@ -595,7 +622,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
-  /* HERO BANNER */
+  
   heroBanner: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.xl,

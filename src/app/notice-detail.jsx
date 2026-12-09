@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Share,
   Alert,
   Linking,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import { UNIVERSITY_INFO } from '../constants/mockData';
-import { NEWS_PAGE_DATA } from '../constants/newsData';
+import { newsNoticeApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -26,16 +27,46 @@ export default function NoticeDetailScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
-  const noticeId = params?.id || 'notice-1';
-  const notice =
-    NEWS_PAGE_DATA.noticesList.find((item) => item.id === noticeId) ||
-    NEWS_PAGE_DATA.noticesList[0];
+  const [notice, setNotice] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchNotice = async () => {
+      try {
+        if (params?.id) {
+          const res = await newsNoticeApi.getNoticeDetail(params.id);
+          const data = res?.data || res;
+          if (data && data.title) {
+            setNotice({
+              id: data.id,
+              title: data.title,
+              refNo: `VCSG/REG/${data.id}/2026`,
+              category: data.category?.name || data.category || 'General Administration',
+              date: data.created_at || 'Recent',
+              fullDate: data.created_at || 'Recent',
+              authority: data.author?.name || data.author || 'Office of the Registrar',
+              details: data.details ? data.details.replace(/<[^>]*>/g, '') : '',
+              urgent: data.status === 1,
+              pdfUrl: (typeof data.image === 'string' && data.image.startsWith('http')) ? data.image : null,
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load notice detail from API:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchNotice();
+  }, [params?.id]);
 
   const handleShare = async () => {
+    if (!notice) return;
     try {
       await Share.share({
         title: notice.title,
-        message: `VCSG UUHF Official Gazette: ${notice.title}\nDate: ${notice.fullDate || notice.date}\nAuthority: ${notice.authority}\n\nRead original circular at:\nhttps://alumni.vcsguuhf.ac.in/our-notice`,
+        message: `VCSG UUHF Official Gazette: ${notice.title}\nDate: ${notice.fullDate || notice.date}\nAuthority: ${notice.authority}\n\nRead original circular at:\nhttps://alumni.nccfdemo.com/our-notice`,
       });
     } catch (e) {
       // Ignore share cancellation
@@ -43,7 +74,7 @@ export default function NoticeDetailScreen() {
   };
 
   const handleViewAttachment = async () => {
-    const pdfUrl = notice.pdfUrl || 'https://alumni.vcsguuhf.ac.in/storage/uploads/notice/7011743433691.pdf';
+    const pdfUrl = notice?.pdfUrl || 'https://alumni.nccfdemo.com/storage/uploads/notice/7011743433691.pdf';
     try {
       const canOpen = await Linking.canOpenURL(pdfUrl);
       if (canOpen) {
@@ -51,11 +82,10 @@ export default function NoticeDetailScreen() {
         return;
       }
     } catch (e) {
-      // Fallback
     }
     Alert.alert(
       'Official Attachment',
-      `Opening signed circular: ${notice.refNo}.pdf\nFile Size: ${notice.fileSize || '1.2 MB'}\nIssuing Authority: ${notice.authority}`
+      `Opening signed circular: ${notice?.refNo || 'circular'}.pdf\nIssuing Authority: ${notice?.authority || 'University'}`
     );
   };
 
@@ -63,9 +93,48 @@ export default function NoticeDetailScreen() {
     router.navigate('/(tabs)/hub');
   };
 
+  if (loading) {
+    return (
+      <View style={[styles.screen, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#0B3B82" />
+        <Text style={{ marginTop: 14, color: '#64748B', fontSize: 14, fontWeight: '500' }}>
+          Loading official circular...
+        </Text>
+      </View>
+    );
+  }
+
+  if (!notice) {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={20} color="#071D3F" />
+          </TouchableOpacity>
+          <Text style={styles.topBarTitle}>University Gazette</Text>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <Ionicons name="document-text-outline" size={54} color="#94A3B8" />
+          <Text style={{ fontSize: 18, fontWeight: '700', color: '#1E293B', marginTop: 12 }}>
+            Circular Not Found
+          </Text>
+          <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+            The requested university circular could not be found or has expired.
+          </Text>
+          <TouchableOpacity
+            style={{ marginTop: 20, backgroundColor: '#0B3B82', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 8 }}
+            onPress={() => router.back()}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
-      {/* 1. TOP NAVBAR */}
+      
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -93,14 +162,14 @@ export default function NoticeDetailScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. HERO BANNER - 1:1 MATCH OF WEB PORTAL */}
+        
         <LinearGradient
           colors={['#071D3F', '#0B3B82', '#1558B0']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroSection}
         >
-          {/* Centered Gold Badge */}
+          
           <View style={styles.heroBadgeRow}>
             <View style={styles.goldBadge}>
               <Ionicons name="megaphone" size={11} color="#F7D58B" style={{ marginRight: 5 }} />
@@ -108,10 +177,10 @@ export default function NoticeDetailScreen() {
             </View>
           </View>
 
-          {/* Centered Bold Title */}
+          
           <Text style={styles.heroTitle}>{notice.title}</Text>
 
-          {/* Centered Meta Row with Calendar & Landmark Icons */}
+          
           <View style={styles.heroMetaRow}>
             <View style={styles.metaItem}>
               <Ionicons name="calendar" size={13} color="#F7D58B" style={{ marginRight: 5 }} />
@@ -125,21 +194,11 @@ export default function NoticeDetailScreen() {
               <Text style={styles.metaText}>{notice.authority || 'VCSG UUHF Administrative Gazette'}</Text>
             </View>
           </View>
-
-          {/* Breadcrumb Navigation */}
-          <View style={styles.breadcrumbRow}>
-            <Ionicons name="home-outline" size={12} color="rgba(255, 255, 255, 0.7)" />
-            <Text style={styles.breadcrumbItem}>Home</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbItem}>Notice Board</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbActive}>{notice.title}</Text>
-          </View>
         </LinearGradient>
 
-        {/* 3. MAIN WHITE FLOATING CARD */}
+        
         <View style={styles.cardContainer}>
-          {/* Feature Banner Image matching Web Graphic */}
+          
           <View style={styles.bannerImageWrap}>
             <Image
               source={notice.bannerImage || require('../../assets/images/news/notice_networking_banner.png')}
@@ -148,7 +207,7 @@ export default function NoticeDetailScreen() {
             />
           </View>
 
-          {/* Meta Strip: Official Institutional Communication & Date */}
+          
           <View style={styles.metaStripBox}>
             <View style={styles.metaStripLeft}>
               <Ionicons name="checkmark-circle" size={15} color="#0B3B82" style={{ marginRight: 6 }} />
@@ -157,7 +216,7 @@ export default function NoticeDetailScreen() {
             <Text style={styles.metaStripDate}>{notice.date || '31 Mar 2025'}</Text>
           </View>
 
-          {/* Body Content Description */}
+          
           <View style={styles.bodyContentWrap}>
             <Text style={styles.mainDescriptionText}>{notice.description}</Text>
 
@@ -172,7 +231,7 @@ export default function NoticeDetailScreen() {
             )}
           </View>
 
-          {/* Attachment Box with Blue Dashed Border (1:1 Web Screenshot Match) */}
+          
           <View style={styles.attachmentDashedBox}>
             <View style={styles.attachmentLeftCol}>
               <View style={styles.pdfIconCircle}>
@@ -199,7 +258,7 @@ export default function NoticeDetailScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Bottom Dual Action Buttons: Back to Notice Board & Browse Newsroom */}
+          
           <View style={styles.bottomActionsRow}>
             <TouchableOpacity
               style={styles.backToBoardBtn}
@@ -221,7 +280,7 @@ export default function NoticeDetailScreen() {
           </View>
         </View>
 
-        {/* 4. FOOTER */}
+        
         <View style={styles.footerSection}>
           <Image
             source={UNIVERSITY_INFO.logoImage}
@@ -283,7 +342,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
-  /* HERO BANNER */
+  
   heroSection: {
     alignItems: 'center',
     paddingHorizontal: SPACING.lg,

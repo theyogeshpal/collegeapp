@@ -18,38 +18,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { UNIVERSITY_INFO } from '../../constants/mockData';
 import { useAuth } from '../../context/AuthContext';
+import { isUserAdmin } from '../../constants/adminData';
 import AppHeaderBar from '../../components/common/AppHeaderBar';
 import AlumniSocialWall from '../../components/profile/AlumniSocialWall';
 import MyEventModal from '../../components/events/MyEventModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const SIDEBAR_ITEMS = [
-  { id: 'home', label: 'Home', icon: 'home-outline', route: '/(tabs)' },
-  { id: 'my-event', label: 'My Event', icon: 'calendar-outline', route: '/(tabs)/events' },
-  { id: 'opportunities', label: 'Share Opportunities', icon: 'briefcase-outline' },
-  { id: 'stories', label: 'Stories', icon: 'book-outline', route: '/(tabs)/hub' },
-  { id: 'alumni', label: 'Alumni Directory', icon: 'people-outline', route: '/alumni-directory' },
-  { id: 'batchmates', label: 'My BatchMates', icon: 'school-outline', route: '/community' },
-  { id: 'nearby', label: 'Alumni Near By', icon: 'location-outline', route: '/alumni-nearby' },
-  { id: 'mentor', label: 'Be a Mentor', icon: 'hand-left-outline' },
-  { id: 'transcript', label: 'Transcript', icon: 'document-text-outline' },
-  { id: 'guesthouse', label: 'Book the Guest House', icon: 'business-outline' },
-  { id: 'guest-lecture', label: 'Guest Lecture', icon: 'mic-outline' },
-  { id: 'achievements', label: 'Share Achievements', icon: 'trophy-outline' },
-  { id: 'campus-visit', label: 'Visit the Campus', icon: 'walk-outline' },
-  { id: 'membership', label: 'Membership', icon: 'card-outline', route: '/community' },
-  { id: 'messages', label: 'Messages', icon: 'chatbubbles-outline', badge: '0' },
-  { id: 'transactions', label: 'Transaction List', icon: 'receipt-outline' },
-  { id: 'contact-us', label: 'Contact Us', icon: 'call-outline', route: '/contact-us' },
-  { id: 'gallery', label: 'Gallery', icon: 'images-outline', route: '/gallery' },
-  { id: 'csr', label: 'CSR Funding', icon: 'leaf-outline', route: '/csr' },
-  { id: 'invite-alumni', label: 'Invite Alumni', icon: 'paper-plane-outline', route: '/invite-alumni' },
-  { id: 'profile', label: 'Profile', icon: 'person-outline' },
-  { id: 'settings', label: 'Settings', icon: 'settings-outline' },
-];
-
-// 1. BE A CONTRIBUTOR OPTIONS (Matching Web Portal Screenshot 1)
 const CONTRIBUTOR_OPTIONS = [
   {
     id: 'mentor',
@@ -109,8 +84,17 @@ const CONTRIBUTOR_OPTIONS = [
   },
 ];
 
-// 2. ALUMNI ASSISTANCE OPTIONS (Matching Web Portal Screenshot 2)
 const ALUMNI_ASSISTANCE_OPTIONS = [
+  {
+    id: 'committee-elections',
+    badge: 'GOVERNANCE & VOTING',
+    title: 'Committee Elections',
+    subtitle: 'Cast confidential vote for executive office bearers and view certified election results.',
+    icon: 'checkbox',
+    color: '#0B3B82',
+    bg: '#EFF6FF',
+    processingTime: 'Live Ballot',
+  },
   {
     id: 'transcript',
     badge: 'ACADEMIC CREDENTIAL',
@@ -148,19 +132,21 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const { isLoggedIn, user, login, logout } = useAuth();
+  const adminActive = isUserAdmin(user);
 
-  // Active sub-page tab: 'feed' | 'contributor' | 'assistance'
+  const userAvatarUrl =
+    typeof user?.avatar === 'string' && user.avatar.startsWith('http')
+      ? user.avatar
+      : typeof user?.image === 'string' && user.image.startsWith('http')
+      ? user.image
+      : null;
+
   const [activeTab, setActiveTab] = useState(
     params?.tab || (isLoggedIn ? 'feed' : 'contributor')
   );
 
-  // Portal Drawer Menu
-  const [menuVisible, setMenuVisible] = useState(false);
-
-  // My Event Command Center Modal
   const [eventModalVisible, setEventModalVisible] = useState(false);
 
-  // State to toggle 'Share Opportunities' sub-menu expansion
   const [expandedOpportunities, setExpandedOpportunities] = useState(false);
 
   useEffect(() => {
@@ -171,7 +157,6 @@ export default function ProfileScreen() {
     }
   }, [params?.tab, isLoggedIn]);
 
-  // Protected Auth Guard for any Contributor or Assistance Action
   const handleProtectedAction = (item, subOption = null) => {
     // If it's recruit from campus, open native recruitment form
     if (item.id === 'recruit') {
@@ -196,13 +181,46 @@ export default function ProfileScreen() {
       return;
     }
 
-    // Direct routing for Be a Mentor
     if (item.id === 'mentor') {
-      router.push('/admin/mentor-approved');
+      router.push('/admin/mentor-pending');
       return;
     }
 
-    // Direct routing for Share Opportunities
+    if (item.id === 'transcript') {
+      router.push('/admin/transcript-pending');
+      return;
+    }
+
+    if (item.id === 'guesthouse' || item.id === 'guest-house') {
+      router.push('/admin/guest-house-pending');
+      return;
+    }
+
+    if (item.id === 'committee-elections' || item.id === 'elections') {
+      router.push('/elections');
+      return;
+    }
+
+    if (item.id === 'financial') {
+      router.push('/campaigns');
+      return;
+    }
+
+    if (item.id === 'lecture' || item.id === 'guest-lecture') {
+      router.push('/admin/guest-lecture-approved');
+      return;
+    }
+
+    if (item.id === 'achievement' || item.id === 'share-achievement') {
+      router.push('/admin/share-achievement-approved');
+      return;
+    }
+
+    if (item.id === 'visit' || item.id === 'visit-campus') {
+      router.push('/admin/visit-campus-approved');
+      return;
+    }
+
     if (item.id === 'opportunities') {
       let targetCat = 'Placement';
       if (subOption?.id === 'internship') targetCat = 'Internship';
@@ -242,7 +260,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* 1. TOP APP BAR - Clean university header */}
+      
       <AppHeaderBar />
 
       <ScrollView
@@ -250,12 +268,10 @@ export default function ProfileScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ========================================================
-            2. USER IDENTITY & STATUS CARD (GUEST vs LOGGED IN)
-            ======================================================== */}
+        
         <View style={styles.userCardSection}>
           {!isLoggedIn ? (
-            /* GUEST STATE */
+            
             <LinearGradient
               colors={['#071D3F', '#0B3B82', '#1558B0']}
               start={{ x: 0, y: 0 }}
@@ -298,7 +314,7 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Public Portal Quick Links for Guests */}
+              
               <View style={styles.guestQuickLinksRow}>
                 <TouchableOpacity
                   style={styles.guestQuickLinkPill}
@@ -347,62 +363,75 @@ export default function ProfileScreen() {
             >
               <View style={styles.loggedInHeaderRow}>
                 <View style={styles.loggedInAvatarBox}>
-                  <Text style={styles.loggedInInitials}>
-                    {user.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
-                  </Text>
+                  {userAvatarUrl ? (
+                    <Image
+                      source={{ uri: userAvatarUrl }}
+                      style={styles.loggedInAvatarImg}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Text style={styles.loggedInInitials}>
+                      {user?.name ? user.name.split(' ').filter(Boolean).map((n) => n[0]).slice(0, 2).join('') : 'AL'}
+                    </Text>
+                  )}
                 </View>
 
                 <View style={styles.loggedInMainInfo}>
-                  <View style={styles.verifiedLifeBadge}>
-                    <Ionicons name="shield-checkmark" size={11} color="#F7D58B" style={{ marginRight: 4 }} />
-                    <Text style={styles.verifiedLifeBadgeText}>VERIFIED LIFE ALUMNI</Text>
+                  <View style={[styles.verifiedLifeBadge, adminActive && { backgroundColor: '#14532D', borderColor: '#22C55E' }]}>
+                    <Ionicons name="shield-checkmark" size={11} color={adminActive ? '#86EFAC' : '#F7D58B'} style={{ marginRight: 4 }} />
+                    <Text style={[styles.verifiedLifeBadgeText, adminActive && { color: '#86EFAC' }]}>
+                      {adminActive ? 'ADMINISTRATIVE DIRECTORATE' : 'VERIFIED LIFE ALUMNI'}
+                    </Text>
                   </View>
-                  <Text style={styles.loggedInName}>{user.name}</Text>
-                  <Text style={styles.loggedInEmail}>{user.email}</Text>
+                  <Text style={styles.loggedInName}>{user?.name || 'Alumni Member'}</Text>
+                  <Text style={styles.loggedInEmail}>{user?.email || ''}</Text>
                 </View>
               </View>
 
               <View style={styles.loggedInDetailsRow}>
                 <View style={styles.detailChip}>
                   <Ionicons name="school" size={12} color="#F7D58B" style={{ marginRight: 4 }} />
-                  <Text style={styles.detailChipText}>Batch {user.batch}</Text>
+                  <Text style={styles.detailChipText}>Batch {user?.batch || 'Alumni'}</Text>
                 </View>
                 <View style={styles.detailChip}>
                   <Ionicons name="business" size={12} color="#60A5FA" style={{ marginRight: 4 }} />
                   <Text style={styles.detailChipText} numberOfLines={1}>
-                    {user.college.split(',')[0]}
+                    {user?.college ? user.college.split(',')[0] : 'VCSG Network'}
                   </Text>
                 </View>
               </View>
 
-              {/* Single Dedicated Administrator Console Button */}
-              {user?.isAdmin && (
-                <TouchableOpacity
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    backgroundColor: '#16A34A',
-                    borderRadius: 14,
-                    paddingHorizontal: 14,
-                    paddingVertical: 12,
-                    marginTop: 12,
-                  }}
-                  onPress={() => router.push('/admin')}
-                  activeOpacity={0.85}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Ionicons name="shield-checkmark" size={19} color="#FFFFFF" style={{ marginRight: 8 }} />
-                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#FFFFFF' }}>
-                      Open Admin Console
-                    </Text>
-                  </View>
-                  <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
-                </TouchableOpacity>
-              )}
+              
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: adminActive ? '#16A34A' : '#0B3B82',
+                  borderRadius: 14,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  marginTop: 12,
+                }}
+                onPress={() => router.push(adminActive ? '/admin' : '/profile')}
+                activeOpacity={0.85}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons
+                    name={adminActive ? 'shield-checkmark' : 'grid-outline'}
+                    size={19}
+                    color="#FFFFFF"
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#FFFFFF' }}>
+                    {adminActive ? 'Open Admin Console' : 'Open Alumni Console'}
+                  </Text>
+                </View>
+                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+              </TouchableOpacity>
 
               <View style={styles.loggedInFooterRow}>
-                <Text style={styles.membershipIdText}>Pass: {user.membershipId}</Text>
+                <Text style={styles.membershipIdText}>Pass: {user?.membershipId || 'VCSG-MEMBER'}</Text>
                 <TouchableOpacity
                   style={styles.signOutSmallBtn}
                   onPress={handleLogout}
@@ -416,9 +445,7 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* ========================================================
-            3. SUB-TABS: "SOCIAL FEED" vs "BE A CONTRIBUTOR" vs "ALUMNI ASSISTANCE"
-            ======================================================== */}
+        
         <View style={styles.dualTabsContainer}>
           {isLoggedIn && (
             <TouchableOpacity
@@ -474,18 +501,14 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ========================================================
-            TAB 0: ALUMNI SOCIAL WALL (Matches Web Screenshot)
-            ======================================================== */}
+        
         {isLoggedIn && activeTab === 'feed' && (
           <View style={styles.tabContentSection}>
             <AlumniSocialWall />
           </View>
         )}
 
-        {/* ========================================================
-            TAB 1: BE A CONTRIBUTOR
-            ======================================================== */}
+        
         {activeTab === 'contributor' && (
           <View style={styles.tabContentSection}>
             <View style={styles.sectionHeaderBlock}>
@@ -499,7 +522,7 @@ export default function ProfileScreen() {
               </Text>
             </View>
 
-            {/* List of Contributor Cards */}
+            
             <View style={styles.cardsList}>
               {CONTRIBUTOR_OPTIONS.map((item) => {
                 const isOpportunities = item.id === 'opportunities';
@@ -533,7 +556,7 @@ export default function ProfileScreen() {
                         </Text>
                       </View>
 
-                      {/* Right Lock / Chevron Icon */}
+                      
                       <View style={styles.serviceRightAction}>
                         {!isLoggedIn ? (
                           <View style={styles.lockBadge}>
@@ -551,7 +574,7 @@ export default function ProfileScreen() {
                       </View>
                     </TouchableOpacity>
 
-                    {/* Expandable Sub-Menu for "Share Opportunities" (Matches Screenshot) */}
+                    
                     {isOpportunities && expandedOpportunities && (
                       <View style={styles.subOpportunitiesContainer}>
                         <Text style={styles.subOpportunitiesHeader}>
@@ -590,9 +613,7 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        {/* ========================================================
-            TAB 2: ALUMNI ASSISTANCE (Transcript, Visit Campus, Guest House)
-            ======================================================== */}
+        
         {activeTab === 'assistance' && (
           <View style={styles.tabContentSection}>
             <View style={styles.sectionHeaderBlock}>
@@ -608,7 +629,7 @@ export default function ProfileScreen() {
               </Text>
             </View>
 
-            {/* List of Alumni Assistance Service Cards */}
+            
             <View style={styles.cardsList}>
               {ALUMNI_ASSISTANCE_OPTIONS.map((service) => (
                 <View key={service.id} style={styles.serviceCardWrapper}>
@@ -635,7 +656,7 @@ export default function ProfileScreen() {
                       </Text>
                     </View>
 
-                    {/* Right Lock / Chevron Icon */}
+                    
                     <View style={styles.serviceRightAction}>
                       {!isLoggedIn ? (
                         <View style={styles.lockBadge}>
@@ -650,7 +671,7 @@ export default function ProfileScreen() {
               ))}
             </View>
 
-            {/* HELPDESK INFO CARD */}
+            
             <View style={styles.assistanceHelpdeskCard}>
               <View style={styles.helpdeskHeaderRow}>
                 <Ionicons name="headset" size={18} color="#0B3B82" style={{ marginRight: 8 }} />
@@ -675,132 +696,7 @@ export default function ProfileScreen() {
         )}
       </ScrollView>
 
-      {/* 4. FULL PORTAL NAVIGATION DRAWER (All 18 Links from screenshot) */}
-      <Modal
-        visible={menuVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMenuVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.drawerContainer, { paddingTop: insets.top + 10 }]}>
-            {/* Drawer Top Profile */}
-            <View style={styles.drawerHeader}>
-              <View style={styles.drawerAvatarBox}>
-                <Text style={styles.drawerInitials}>
-                  {user?.name
-                    ? user.name
-                        .split(' ')
-                        .map((n) => n[0])
-                        .slice(0, 2)
-                        .join('')
-                    : 'AL'}
-                </Text>
-              </View>
-              <View style={styles.drawerUserCol}>
-                <Text style={styles.drawerUserName}>{user?.name || 'Alumni Member'}</Text>
-                <Text style={styles.drawerUserEmail} numberOfLines={1}>
-                  {user?.email || 'alumniuuhf@gmail.com'}
-                </Text>
-                <View style={styles.drawerVerifiedBadge}>
-                  <Text style={styles.drawerVerifiedText}>✓ LIFE ALUMNI PASS</Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={styles.closeDrawerBtn}
-                onPress={() => setMenuVisible(false)}
-              >
-                <Ionicons name="close" size={22} color="#071D3F" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Menu Links */}
-            <ScrollView style={styles.drawerLinksScroll} showsVerticalScrollIndicator={false}>
-              <Text style={styles.drawerSectionLabel}>PORTAL DIRECTORY</Text>
-
-              {SIDEBAR_ITEMS.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.drawerItemRow}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    setMenuVisible(false);
-                    if (item.id === 'my-event') {
-                      setTimeout(() => setEventModalVisible(true), 250);
-                      return;
-                    }
-                    if (item.id === 'batchmates') {
-                      if (!isLoggedIn) {
-                        Alert.alert(
-                          'Login Required',
-                          'Please sign in to your account to view your batchmates.',
-                          [
-                            { text: 'Cancel', style: 'cancel' },
-                            { text: 'Log In', onPress: () => router.push('/login') },
-                          ]
-                        );
-                        return;
-                      }
-                      router.push({
-                        pathname: '/all-batchmates',
-                        params: { batchYear: user?.batch || '2022' },
-                      });
-                      return;
-                    }
-                    if (item.id === 'opportunities') {
-                      if (!isLoggedIn) {
-                        Alert.alert(
-                          'Login Required',
-                          'Please sign in to your account to view opportunities.',
-                          [
-                            { text: 'Cancel', style: 'cancel' },
-                            { text: 'Log In', onPress: () => router.push('/login') },
-                          ]
-                        );
-                        return;
-                      }
-                      router.push('/share-opportunities');
-                      return;
-                    }
-                    if (item.route) {
-                      router.push(item.route);
-                    } else {
-                      Alert.alert(item.label, `${item.label} module is active.`);
-                    }
-                  }}
-                >
-                  <View style={styles.drawerItemLeft}>
-                    <Ionicons name={item.icon} size={19} color="#0B3B82" style={{ marginRight: 12 }} />
-                    <Text style={styles.drawerItemText}>{item.label}</Text>
-                  </View>
-                  {item.badge ? (
-                    <View style={styles.drawerItemBadge}>
-                      <Text style={styles.drawerItemBadgeText}>{item.badge}</Text>
-                    </View>
-                  ) : (
-                    <Ionicons name="chevron-forward" size={14} color="#CBD5E1" />
-                  )}
-                </TouchableOpacity>
-              ))}
-
-              {/* Logout Button */}
-              <TouchableOpacity
-                style={styles.drawerLogoutBtn}
-                activeOpacity={0.8}
-                onPress={() => {
-                  setMenuVisible(false);
-                  handleLogout();
-                }}
-              >
-                <Ionicons name="log-out-outline" size={20} color="#DC2626" style={{ marginRight: 10 }} />
-                <Text style={styles.drawerLogoutText}>Sign Out of Portal</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* 5. MY EVENT COMMAND CENTER MODAL */}
+      
       <MyEventModal
         visible={eventModalVisible}
         onClose={() => setEventModalVisible(false)}
@@ -965,6 +861,12 @@ const styles = StyleSheet.create({
     marginRight: 12,
     borderWidth: 2,
     borderColor: '#F7D58B',
+    overflow: 'hidden',
+  },
+  loggedInAvatarImg: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 26,
   },
   loggedInInitials: {
     fontSize: 18,
@@ -1083,7 +985,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 3,
   },
 
-  /* TAB CONTENT SECTION */
+  
   tabContentSection: {
     marginBottom: SPACING.lg,
   },
@@ -1321,7 +1223,7 @@ const styles = StyleSheet.create({
     marginRight: 2,
   },
 
-  /* MODAL DRAWER */
+  
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(7, 29, 63, 0.65)',

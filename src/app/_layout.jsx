@@ -2,18 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SplashScreen from 'expo-splash-screen';
 import OrbitalPreloader from '../components/common/OrbitalPreloader';
 import { AuthProvider } from '../context/AuthContext';
 import { AlertProvider } from '../context/AlertContext';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Elegant university orbital launch sequence
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       setLoading(false);
-    }, 1500);
+      try {
+        await SplashScreen.hideAsync();
+      } catch {}
+    }, 800);
 
     return () => clearTimeout(timer);
   }, []);
@@ -284,7 +289,7 @@ export default function RootLayout() {
             />
           </Stack>
 
-          {/* VCSG UUHF Premium Orbital Preloader matching live website */}
+          
           {loading && <OrbitalPreloader visible={loading} statusText="LOADING . . ." />}
         </AlertProvider>
       </AuthProvider>

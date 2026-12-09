@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Image,
   Dimensions,
   Share,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import { UNIVERSITY_INFO } from '../constants/mockData';
-import { NEWS_PAGE_DATA } from '../constants/newsData';
+import { newsNoticeApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -24,18 +25,47 @@ export default function NewsDetailScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
-  // Find item by id (fallback to featuredNews)
-  const newsId = params?.id || 'news-1';
-  const article =
-    newsId === 'news-1'
-      ? NEWS_PAGE_DATA.featuredNews
-      : NEWS_PAGE_DATA.newsList.find((item) => item.id === newsId) || NEWS_PAGE_DATA.featuredNews;
+  const [article, setArticle] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchArticle = async () => {
+      try {
+        if (params?.id) {
+          const res = await newsNoticeApi.getNewsDetail(params.id);
+          const data = res?.data || res;
+          if (data && data.title) {
+            setArticle({
+              id: data.id,
+              title: data.title,
+              category: data.category?.name || data.category || 'Gazette Dispatch',
+              date: data.created_at || 'Recent',
+              author: data.author?.name || data.author || 'University Administration',
+              readTime: '3 min read',
+              image: (typeof data.image === 'string' && data.image.startsWith('http'))
+                ? { uri: data.image }
+                : require('../../assets/icon.png'),
+              body: data.details ? data.details.replace(/<[^>]*>/g, '') : '',
+              lead: data.details ? data.details.replace(/<[^>]*>/g, '').substring(0, 150) + '...' : '',
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load news detail from API:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticle();
+  }, [params?.id]);
 
   const handleShare = async () => {
+    if (!article) return;
     try {
       await Share.share({
         title: article.title,
-        message: `${article.title}\n\nRead official VCSG UUHF dispatch:\nhttps://alumni.vcsguuhf.ac.in/news`,
+        message: `${article.title}\n\nRead official VCSG UUHF dispatch:\nhttps://alumni.nccfdemo.com/news`,
       });
     } catch (e) {
       // Ignore share cancellation
@@ -50,9 +80,48 @@ export default function NewsDetailScreen() {
     router.navigate('/(tabs)/hub');
   };
 
+  if (loading) {
+    return (
+      <View style={[styles.screen, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#0B3B82" />
+        <Text style={{ marginTop: 14, color: '#64748B', fontSize: 14, fontWeight: '500' }}>
+          Loading news article...
+        </Text>
+      </View>
+    );
+  }
+
+  if (!article) {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+          <TouchableOpacity style={styles.backButton} onPress={handleBackToNews}>
+            <Ionicons name="arrow-back" size={20} color="#0B3B82" />
+          </TouchableOpacity>
+          <Text style={styles.topBarTitle}>Gazette Dispatch</Text>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <Ionicons name="newspaper-outline" size={54} color="#94A3B8" />
+          <Text style={{ fontSize: 18, fontWeight: '700', color: '#1E293B', marginTop: 12 }}>
+            Article Not Found
+          </Text>
+          <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+            The requested news article could not be found or has been removed from the portal.
+          </Text>
+          <TouchableOpacity
+            style={{ marginTop: 20, backgroundColor: '#0B3B82', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 8 }}
+            onPress={handleBackToNews}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
-      {/* 1. TOP NAVBAR */}
+      
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -80,14 +149,14 @@ export default function NewsDetailScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. ARTICLE HERO SECTION - 1:1 MATCH OF WEB PORTAL */}
+        
         <LinearGradient
           colors={['#071D3F', '#0B3B82', '#1558B0']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroSection}
         >
-          {/* Centered Gold Badge */}
+          
           <View style={styles.heroBadgeRow}>
             <View style={styles.goldBadge}>
               <Ionicons name="rocket-outline" size={11} color="#F7D58B" style={{ marginRight: 5 }} />
@@ -97,10 +166,10 @@ export default function NewsDetailScreen() {
             </View>
           </View>
 
-          {/* Centered Large Title */}
+          
           <Text style={styles.heroTitle}>{article.title}</Text>
 
-          {/* Centered Meta Row */}
+          
           <View style={styles.heroMetaRow}>
             <View style={styles.metaItem}>
               <Ionicons name="calendar" size={13} color="#F7D58B" style={{ marginRight: 5 }} />
@@ -116,23 +185,11 @@ export default function NewsDetailScreen() {
               </Text>
             </View>
           </View>
-
-          {/* Centered Breadcrumb */}
-          <View style={styles.breadcrumbRow}>
-            <Ionicons name="home-outline" size={12} color="rgba(255, 255, 255, 0.7)" />
-            <Text style={styles.breadcrumbItem}>Home</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbItem}>News</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbActive} numberOfLines={1}>
-              {article.title}
-            </Text>
-          </View>
         </LinearGradient>
 
-        {/* 3. MAIN WHITE FLOATING CARD */}
+        
         <View style={styles.cardContainer}>
-          {/* Feature Banner Image */}
+          
           <View style={styles.bannerImageWrap}>
             <Image
               source={article.image}
@@ -141,7 +198,7 @@ export default function NewsDetailScreen() {
             />
           </View>
 
-          {/* Body Paragraphs */}
+          
           <View style={styles.bodyContentWrap}>
             {(article.content || [article.description]).map((para, idx) => (
               <Text key={idx} style={styles.paragraphText}>
@@ -149,7 +206,7 @@ export default function NewsDetailScreen() {
               </Text>
             ))}
 
-            {/* Key Highlights (if available) */}
+            
             {article.highlights && article.highlights.length > 0 && (
               <View style={styles.highlightsBox}>
                 <Text style={styles.highlightsHeader}>Key Partnership Highlights</Text>
@@ -163,7 +220,7 @@ export default function NewsDetailScreen() {
             )}
           </View>
 
-          {/* Bottom Dual Action Buttons matching Web Screenshot */}
+          
           <View style={styles.bottomActionsRow}>
             <TouchableOpacity
               style={styles.backToNewsBtn}
@@ -185,7 +242,7 @@ export default function NewsDetailScreen() {
           </View>
         </View>
 
-        {/* 4. FOOTER */}
+        
         <View style={styles.footerSection}>
           <Image
             source={UNIVERSITY_INFO.logoImage}
@@ -247,7 +304,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
-  /* HERO BANNER */
+  
   heroSection: {
     alignItems: 'center',
     paddingHorizontal: SPACING.lg,

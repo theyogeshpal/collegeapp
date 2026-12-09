@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import { UNIVERSITY_INFO } from '../constants/mockData';
 import { useAuth } from '../context/AuthContext';
+import { settingsApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -85,6 +86,34 @@ export default function ContactUsScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
+  const [publicContact, setPublicContact] = useState({
+    phone: '01348-297808',
+    email: 'alumniuuhf@gmail.com',
+    location: 'Bharsar, Pauri Garhwal Uttarakhand - 246123',
+    appName: 'VCSG UUHF Alumni Network',
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    settingsApi.getPublicSettings()
+      .then((res) => {
+        if (!isMounted) return;
+        const d = res?.data || res || {};
+        if (d.app_contact_number || d.app_email) {
+          setPublicContact({
+            phone: d.app_contact_number || '01348-297808',
+            email: d.app_email || 'alumniuuhf@gmail.com',
+            location: d.app_location || 'Bharsar, Pauri Garhwal Uttarakhand - 246123',
+            appName: d.app_name || 'VCSG UUHF Alumni Network',
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Form states
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
@@ -93,13 +122,13 @@ export default function ContactUsScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   // Phone and Email dialers
-  const handleDial = (telNumber = '01348-297808') => {
+  const handleDial = (telNumber = publicContact.phone) => {
     Linking.openURL(`tel:${telNumber}`).catch(() => {
       Alert.alert('Helpline', `Please call directly: ${telNumber}`);
     });
   };
 
-  const handleEmail = (emailAddr = 'alumniuuhf@gmail.com') => {
+  const handleEmail = (emailAddr = publicContact.email) => {
     Linking.openURL(`mailto:${emailAddr}?subject=Alumni%20Portal%20Enquiry%20-%20VCSG%20UUHF`).catch(() => {
       Alert.alert('Email', `Please email directly: ${emailAddr}`);
     });
@@ -159,7 +188,7 @@ export default function ContactUsScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Top Bar with Back Button */}
+      
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
         <TouchableOpacity
           style={styles.backBtn}
@@ -192,16 +221,14 @@ export default function ContactUsScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ========================================================
-              1. HERO BANNER (1:1 Web Portal Screenshot)
-              ======================================================== */}
+          
           <LinearGradient
             colors={['#071D3F', '#0B3B82', '#144B9B']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.heroBanner}
           >
-            {/* GET IN TOUCH BADGE */}
+            
             <View style={styles.heroPillBadge}>
               <Ionicons name="location-outline" size={13} color="#F7D58B" />
               <Text style={styles.heroPillText}>GET IN TOUCH</Text>
@@ -212,29 +239,18 @@ export default function ContactUsScreen() {
               We're here to connect, support, and strengthen the lifelong relationship between our
               university and alumni community.
             </Text>
-
-            {/* Breadcrumb */}
-            <View style={styles.breadcrumbRow}>
-              <TouchableOpacity onPress={() => router.push('/(tabs)')}>
-                <Text style={styles.breadcrumbLink}>Home</Text>
-              </TouchableOpacity>
-              <Ionicons name="chevron-forward" size={12} color="#94A3B8" />
-              <Text style={styles.breadcrumbActive}>Contact Us</Text>
-            </View>
           </LinearGradient>
 
-          {/* ========================================================
-              2. TOP 4 QUICK INFO CARDS (1:1 Web Portal Screenshot)
-              ======================================================== */}
+          
           <View style={styles.infoCardsGrid}>
-            {/* Card 1: Visit Us */}
+            
             <View style={styles.infoCard}>
               <View style={[styles.infoIconWrap, { backgroundColor: '#EFF6FF' }]}>
                 <Ionicons name="business-outline" size={20} color="#0B3B82" />
               </View>
               <Text style={styles.infoCardTitle}>Visit Us</Text>
               <Text style={styles.infoCardDesc}>
-                Bharsar, Pauri Garhwal (Uttarakhand), India
+                {publicContact.location || 'Bharsar, Pauri Garhwal (Uttarakhand), India'}
               </Text>
               <TouchableOpacity
                 style={styles.infoCardActionRow}
@@ -246,7 +262,7 @@ export default function ContactUsScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Card 2: Call Us */}
+            
             <View style={styles.infoCard}>
               <View style={[styles.infoIconWrap, { backgroundColor: '#EFF6FF' }]}>
                 <Ionicons name="call-outline" size={20} color="#0B3B82" />
@@ -257,15 +273,15 @@ export default function ContactUsScreen() {
               </Text>
               <TouchableOpacity
                 style={styles.infoCardActionRow}
-                onPress={() => handleDial('01348-297808')}
+                onPress={() => handleDial(publicContact.phone)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.infoCardActionText}>01348-297808</Text>
+                <Text style={styles.infoCardActionText}>{publicContact.phone}</Text>
                 <Ionicons name="call" size={12} color="#0B3B82" />
               </TouchableOpacity>
             </View>
 
-            {/* Card 3: Email Us */}
+            
             <View style={styles.infoCard}>
               <View style={[styles.infoIconWrap, { backgroundColor: '#EFF6FF' }]}>
                 <Ionicons name="mail-outline" size={20} color="#0B3B82" />
@@ -276,17 +292,17 @@ export default function ContactUsScreen() {
               </Text>
               <TouchableOpacity
                 style={styles.infoCardActionRow}
-                onPress={() => handleEmail('alumniuuhf@gmail.com')}
+                onPress={() => handleEmail(publicContact.email)}
                 activeOpacity={0.7}
               >
                 <Text style={styles.infoCardActionText} numberOfLines={1}>
-                  alumniuuhf@gmail.com
+                  {publicContact.email}
                 </Text>
                 <Ionicons name="mail" size={12} color="#0B3B82" />
               </TouchableOpacity>
             </View>
 
-            {/* Card 4: Office Hours */}
+            
             <View style={styles.infoCard}>
               <View style={[styles.infoIconWrap, { backgroundColor: '#EFF6FF' }]}>
                 <Ionicons name="time-outline" size={20} color="#0B3B82" />
@@ -302,9 +318,7 @@ export default function ContactUsScreen() {
             </View>
           </View>
 
-          {/* ========================================================
-              3. DIRECT MESSAGE FORM CARD (1:1 Web Portal Screenshot)
-              ======================================================== */}
+          
           <View style={styles.formCard}>
             <View style={styles.formPillBadge}>
               <Ionicons name="mail-unread-outline" size={13} color="#0B3B82" />
@@ -317,7 +331,7 @@ export default function ContactUsScreen() {
               will get back to you promptly.
             </Text>
 
-            {/* Full Name */}
+            
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>
                 YOUR FULL NAME <Text style={styles.reqStar}>*</Text>
@@ -333,7 +347,7 @@ export default function ContactUsScreen() {
               </View>
             </View>
 
-            {/* Email Address */}
+            
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>
                 YOUR EMAIL ADDRESS <Text style={styles.reqStar}>*</Text>
@@ -351,7 +365,7 @@ export default function ContactUsScreen() {
               </View>
             </View>
 
-            {/* Message */}
+            
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>
                 YOUR MESSAGE <Text style={styles.reqStar}>*</Text>
@@ -370,7 +384,7 @@ export default function ContactUsScreen() {
               </View>
             </View>
 
-            {/* Consent / Authorization Checkbox */}
+            
             <TouchableOpacity
               style={styles.checkboxRow}
               onPress={() => setAuthorized(!authorized)}
@@ -386,7 +400,7 @@ export default function ContactUsScreen() {
               </Text>
             </TouchableOpacity>
 
-            {/* Send Message CTA */}
+            
             <TouchableOpacity
               style={[styles.sendBtn, submitting && styles.sendBtnDisabled]}
               onPress={handleSubmit}
@@ -400,9 +414,7 @@ export default function ContactUsScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* ========================================================
-              4. "LET'S STAY CONNECTED" CARD (1:1 Web Portal Screenshot)
-              ======================================================== */}
+          
           <View style={styles.navyConnectCard}>
             <View style={styles.navyPillBadge}>
               <Ionicons name="leaf" size={13} color="#F7D58B" />
@@ -415,9 +427,9 @@ export default function ContactUsScreen() {
               hear from you.
             </Text>
 
-            {/* Bordered Contact Boxes */}
+            
             <View style={styles.navyBoxList}>
-              {/* Headquarters */}
+              
               <View style={styles.navyInfoBox}>
                 <View style={styles.navyIconCircle}>
                   <Ionicons name="location" size={16} color="#F7D58B" />
@@ -430,7 +442,7 @@ export default function ContactUsScreen() {
                 </View>
               </View>
 
-              {/* Helpline */}
+              
               <TouchableOpacity
                 style={styles.navyInfoBox}
                 onPress={() => handleDial('01348-297808')}
@@ -446,7 +458,7 @@ export default function ContactUsScreen() {
                 <Ionicons name="open-outline" size={14} color="#94A3B8" />
               </TouchableOpacity>
 
-              {/* Email */}
+              
               <TouchableOpacity
                 style={styles.navyInfoBox}
                 onPress={() => handleEmail('alumniuuhf@gmail.com')}
@@ -462,7 +474,7 @@ export default function ContactUsScreen() {
                 <Ionicons name="open-outline" size={14} color="#94A3B8" />
               </TouchableOpacity>
 
-              {/* Special Directory Highlight Card */}
+              
               <View style={styles.navyHighlightBox}>
                 <View style={styles.navyGradCircle}>
                   <Ionicons name="school" size={20} color="#071D3F" />
@@ -477,7 +489,7 @@ export default function ContactUsScreen() {
               </View>
             </View>
 
-            {/* Social Channels Label & Circular Buttons */}
+            
             <Text style={styles.socialHeaderLabel}>CONNECT ON SOCIAL CHANNELS</Text>
             <View style={styles.socialCircularRow}>
               {SOCIAL_CHANNELS.slice(0, 5).map((soc) => (
@@ -493,9 +505,7 @@ export default function ContactUsScreen() {
             </View>
           </View>
 
-          {/* ========================================================
-              5. "FIND US ON THE MAP" SECTION (1:1 Web Portal Screenshot)
-              ======================================================== */}
+          
           <View style={styles.mapSection}>
             <View style={styles.centerBadgeRow}>
               <View style={styles.mapPillBadge}>
@@ -510,16 +520,16 @@ export default function ContactUsScreen() {
               hills of Bharsar.
             </Text>
 
-            {/* Map Visual Card */}
+            
             <View style={styles.mapCard}>
-              {/* Map stylized background */}
+              
               <LinearGradient
                 colors={['#DCFCE7', '#E0F2FE', '#F1F5F9']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.mapPlaceholderCanvas}
               >
-                {/* Visual contour lines & hill roads */}
+                
                 <View style={styles.mapPinGraphic}>
                   <View style={styles.mapPinPulse} />
                   <Ionicons name="location" size={32} color="#DC2626" />
@@ -529,7 +539,7 @@ export default function ContactUsScreen() {
                 </View>
               </LinearGradient>
 
-              {/* Map Floating Card 1: Google Map info overlay */}
+              
               <View style={styles.mapOverlayCardTop}>
                 <Text style={styles.mapOverlayTitle}>
                   Veer Chandra Singh Garhwali Uttarakhand University of Horticulture and Forestry
@@ -557,7 +567,7 @@ export default function ContactUsScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Map Floating Card 2: Main Campus Directions */}
+              
               <View style={styles.mapOverlayCardBottom}>
                 <View style={styles.badgeMiniRow}>
                   <Ionicons name="pin" size={11} color="#DC2626" />
@@ -578,9 +588,7 @@ export default function ContactUsScreen() {
             </View>
           </View>
 
-          {/* ========================================================
-              6. "STAY CONNECTED BEYOND EMAIL" SECTION
-              ======================================================== */}
+          
           <View style={styles.channelsSection}>
             <View style={styles.centerBadgeRow}>
               <View style={styles.communityPillBadge}>
@@ -595,7 +603,7 @@ export default function ContactUsScreen() {
               university news, alumni stories, events and community activities.
             </Text>
 
-            {/* 6 Grid items */}
+            
             <View style={styles.socialGrid}>
               {SOCIAL_CHANNELS.map((item) => (
                 <TouchableOpacity
@@ -671,7 +679,6 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  // 1. Hero Banner
   heroBanner: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.xl,
@@ -732,7 +739,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // 2. Info Cards
   infoCardsGrid: {
     paddingHorizontal: SPACING.md,
     marginTop: -16,
@@ -791,7 +797,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
 
-  // 3. Direct Message Form Card
   formCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.xl,
@@ -912,7 +917,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 
-  // 4. Navy Connect Card
   navyConnectCard: {
     backgroundColor: '#071D3F',
     borderRadius: RADIUS.xl,
@@ -1048,7 +1052,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // 5. Map Section
   mapSection: {
     marginTop: SPACING.xl,
     paddingHorizontal: SPACING.md,
@@ -1222,7 +1225,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  // 6. Channels Section
   channelsSection: {
     marginTop: SPACING.xl,
     paddingHorizontal: SPACING.md,

@@ -11,14 +11,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-/**
- * ContactCardModal
- * Matches Screenshots 1 & 2 (alumni.vcsguuhf.ac.in/alumni/list-search-with-filter)
- * Displays a clean white centered card:
- * "Contact with [Name]"
- * "[email@domain.com]" or "[+91XXXXXXXXXX]"
- * With instant action to dial / compose mail and copy.
- */
 export default function ContactCardModal({ visible, type, name, value, onClose }) {
   const [copied, setCopied] = useState(false);
 
@@ -53,7 +45,7 @@ export default function ContactCardModal({ visible, type, name, value, onClose }
         <View style={styles.backdrop}>
           <TouchableWithoutFeedback onPress={(e) => e.stopPropagation?.()}>
             <View style={styles.cardContainer}>
-              {/* Close X Button */}
+              
               <TouchableOpacity
                 style={styles.closeBtn}
                 onPress={onClose}
@@ -63,12 +55,12 @@ export default function ContactCardModal({ visible, type, name, value, onClose }
                 <Ionicons name="close" size={20} color="#94A3B8" />
               </TouchableOpacity>
 
-              {/* Subtitle matching web screenshot: "Contact with Abhishek" */}
+              
               <Text style={styles.subtitleText} numberOfLines={1}>
                 Contact with {name || 'Alumni'}
               </Text>
 
-              {/* Main value matching web screenshot */}
+              
               <TouchableOpacity
                 onPress={handleAction}
                 activeOpacity={0.7}
@@ -85,7 +77,7 @@ export default function ContactCardModal({ visible, type, name, value, onClose }
                 </Text>
               </TouchableOpacity>
 
-              {/* Action Buttons Row */}
+              
               <View style={styles.actionRow}>
                 <TouchableOpacity
                   style={[

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Modal,
   Linking,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,8 +21,10 @@ import { UNIVERSITY_INFO } from '../constants/mockData';
 import { useAuth } from '../context/AuthContext';
 import {
   OPPORTUNITY_CATEGORIES,
-  OPPORTUNITIES_DATA,
+  mapJobCategory,
+  mapEmployeeStatus,
 } from '../constants/opportunitiesData';
+import { jobsApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -31,13 +34,42 @@ export default function ShareOpportunitiesScreen() {
   const params = useLocalSearchParams();
   const { isLoggedIn, user } = useAuth();
 
-  // Active Category matching web URLs: 'Placement' | 'Internship' | 'Industrial-Visit' | 'Any other relevant opportunities'
   const initialCategory = params?.category || 'Placement';
   const [activeCategory, setActiveCategory] = useState(initialCategory);
 
   // Modal for Job Details
   const [selectedJob, setSelectedJob] = useState(null);
   const [detailsModalVisible, setDetailsModalVisible] = useState(false);
+  const [liveJobs, setLiveJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    jobsApi.getJobs()
+      .then((res) => {
+        const raw = res?.data?.data || res?.data || res || [];
+        const list = Array.isArray(raw) ? raw : [];
+        const mapped = list.map((item) => ({
+          id: item.id,
+          title: item.title || 'Untitled Opportunity',
+          company: item.company_name || (item.title ? item.title.replace(/^Internship to /i, '') : 'Alumni Organization'),
+          location: item.location || 'Uttarakhand / Remote',
+          employeeStatus: mapEmployeeStatus(item.employee_status),
+          salary: item.salary ? (item.salary.startsWith('Rs') || item.salary.startsWith('₹') ? item.salary : `₹${item.salary}`) : 'Negotiable',
+          category: mapJobCategory(item.category, item.job_category),
+          date: item.created_at ? new Date(item.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Recent',
+          description: item.job_context ? item.job_context.replace(/<[^>]*>/g, '').substring(0, 130) + '...' : '',
+          applyEmail: 'placement@uuhf.ac.in',
+        }));
+        setLiveJobs(mapped);
+      })
+      .catch((err) => {
+        console.warn('Failed to load jobs:', err);
+        setLiveJobs([]);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
 
   // Find active category config
   const activeCategoryConfig = useMemo(() => {
@@ -49,8 +81,11 @@ export default function ShareOpportunitiesScreen() {
 
   // Current listings for active category
   const currentListings = useMemo(() => {
-    return OPPORTUNITIES_DATA[activeCategory] || [];
-  }, [activeCategory]);
+    if (activeCategory === 'Placement') {
+      return liveJobs;
+    }
+    return liveJobs.filter((j) => j.category.toLowerCase().includes(activeCategory.toLowerCase()));
+  }, [activeCategory, liveJobs]);
 
   const handleOpenDetails = (job) => {
     setSelectedJob(job);
@@ -83,7 +118,6 @@ export default function ShareOpportunitiesScreen() {
                 return;
               }
             } catch (e) {
-              // fallback
             }
             Alert.alert(
               'Application Dispatched',
@@ -97,7 +131,7 @@ export default function ShareOpportunitiesScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* 1. TOP APP BAR */}
+      
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 10) + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -126,11 +160,7 @@ export default function ShareOpportunitiesScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 60 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ========================================================
-            2. HERO SECTION (1:1 Web Screenshot Match)
-            Title (e.g. Placement / Internship / Industrial Visit)
-            Breadcrumbs: Home / {Title} (with green active accent)
-            ======================================================== */}
+        
         <View style={styles.heroWrapper}>
           <LinearGradient
             colors={['#0F172A', '#1E293B', '#0A192F']}
@@ -144,25 +174,11 @@ export default function ShareOpportunitiesScreen() {
               <Text style={styles.heroTitle}>
                 {activeCategoryConfig.title}
               </Text>
-
-              {/* Breadcrumb matching web: Home / {Category} */}
-              <View style={styles.breadcrumbRow}>
-                <TouchableOpacity onPress={() => router.push('/(tabs)')} activeOpacity={0.8}>
-                  <Text style={styles.breadcrumbLink}>Home</Text>
-                </TouchableOpacity>
-                <Text style={styles.breadcrumbSeparator}>/</Text>
-                <Text style={styles.breadcrumbActive}>
-                  {activeCategoryConfig.title}
-                </Text>
-              </View>
             </View>
           </LinearGradient>
         </View>
 
-        {/* ========================================================
-            3. AUTH GUARD CHECK
-            As on web: Unauthenticated visitors cannot access opportunities
-            ======================================================== */}
+        
         {!isLoggedIn ? (
           <View style={styles.authLockCard}>
             <View style={styles.lockIconBox}>
@@ -185,10 +201,7 @@ export default function ShareOpportunitiesScreen() {
           </View>
         ) : (
           <>
-            {/* ========================================================
-                4. CATEGORY SELECTOR PILLS
-                Switch between: Placement | Internship | Industrial Visit | Other
-                ======================================================== */}
+            
             <View style={styles.categoryPillsSection}>
               <Text style={styles.categorySectionLabel}>Browse Opportunity Type:</Text>
               <ScrollView
@@ -228,11 +241,14 @@ export default function ShareOpportunitiesScreen() {
               </ScrollView>
             </View>
 
-            {/* ========================================================
-                5. LISTINGS AREA OR EMPTY STATE (1:1 Web Screenshot Match)
-                ======================================================== */}
-            {currentListings.length === 0 ? (
-              /* EMPTY STATE: Exactly matching screenshots 1, 3, 4: "No Job Found" */
+            
+            {loading ? (
+              <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                <ActivityIndicator size="large" color="#0B3B82" />
+                <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13, fontWeight: '500' }}>Loading opportunities...</Text>
+              </View>
+            ) : currentListings.length === 0 ? (
+              
               <View style={styles.emptyContainer}>
                 <View style={styles.emptyIconBox}>
                   <Ionicons name="briefcase-outline" size={40} color="#CBD5E1" />
@@ -266,11 +282,11 @@ export default function ShareOpportunitiesScreen() {
                 </TouchableOpacity>
               </View>
             ) : (
-              /* OPPORTUNITY CARDS: Exactly matching screenshot 2 (Haldiram Internship) */
+              
               <View style={styles.listingsContainer}>
                 {currentListings.map((job) => (
                   <View key={job.id} style={styles.jobCard}>
-                    {/* Top Row: Logo + Title + Date */}
+                    
                     <View style={styles.cardHeaderRow}>
                       <View style={styles.companyLogoBox}>
                         <Image
@@ -289,15 +305,15 @@ export default function ShareOpportunitiesScreen() {
                       </View>
                     </View>
 
-                    {/* Category Label */}
+                    
                     <View style={styles.categoryBadgeRow}>
                       <Text style={styles.categoryBadgeLabel}>{job.category}</Text>
                     </View>
 
-                    {/* Short Description */}
+                    
                     <Text style={styles.jobShortDesc}>{job.description}</Text>
 
-                    {/* Meta Row: Full Time, Rudrapur, Rs 25,000 */}
+                    
                     <View style={styles.jobMetaRow}>
                       <View style={styles.metaItem}>
                         <Ionicons name="briefcase-outline" size={13} color="#64748B" style={{ marginRight: 4 }} />
@@ -315,10 +331,10 @@ export default function ShareOpportunitiesScreen() {
                       </View>
                     </View>
 
-                    {/* Divider */}
+                    
                     <View style={styles.cardDivider} />
 
-                    {/* "More Details" Button (Matching Screenshot 2 Link) */}
+                    
                     <TouchableOpacity
                       style={styles.moreDetailsBtn}
                       activeOpacity={0.7}
@@ -335,9 +351,7 @@ export default function ShareOpportunitiesScreen() {
         )}
       </ScrollView>
 
-      {/* ========================================================
-          6. "MORE DETAILS" MODAL (1:1 Web Job Details Page Match)
-          ======================================================== */}
+      
       {selectedJob && (
         <Modal
           visible={detailsModalVisible}
@@ -347,7 +361,7 @@ export default function ShareOpportunitiesScreen() {
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
-              {/* Modal Top Bar */}
+              
               <View style={styles.modalHeader}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.modalCategoryBadge}>{selectedJob.category.toUpperCase()}</Text>
@@ -369,7 +383,7 @@ export default function ShareOpportunitiesScreen() {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: 24 }}
               >
-                {/* Meta Highlights Grid */}
+                
                 <View style={styles.modalMetaGrid}>
                   <View style={styles.modalMetaBox}>
                     <Text style={styles.modalMetaLabel}>LOCATION</Text>
@@ -389,11 +403,11 @@ export default function ShareOpportunitiesScreen() {
                   </View>
                 </View>
 
-                {/* Context & Overview */}
+                
                 <Text style={styles.modalSectionTitle}>Overview</Text>
                 <Text style={styles.modalSectionText}>{selectedJob.jobContext}</Text>
 
-                {/* Responsibilities */}
+                
                 {selectedJob.jobResponsibility && (
                   <>
                     <Text style={styles.modalSectionTitle}>Key Responsibilities</Text>
@@ -406,11 +420,11 @@ export default function ShareOpportunitiesScreen() {
                   </>
                 )}
 
-                {/* Educational Requirements */}
+                
                 <Text style={styles.modalSectionTitle}>Educational Requirements</Text>
                 <Text style={styles.modalSectionText}>{selectedJob.educationalRequirements}</Text>
 
-                {/* Additional Requirements */}
+                
                 {selectedJob.additionalRequirements && (
                   <>
                     <Text style={styles.modalSectionTitle}>Additional Requirements</Text>
@@ -423,7 +437,7 @@ export default function ShareOpportunitiesScreen() {
                   </>
                 )}
 
-                {/* Contact Desk */}
+                
                 <View style={styles.contactDeskBox}>
                   <Ionicons name="call-outline" size={18} color="#0B3B82" style={{ marginRight: 8 }} />
                   <View style={{ flex: 1 }}>
@@ -433,7 +447,7 @@ export default function ShareOpportunitiesScreen() {
                 </View>
               </ScrollView>
 
-              {/* Modal Bottom Action: Apply Now */}
+              
               <View style={styles.modalFooter}>
                 <TouchableOpacity
                   style={styles.applyNowBtn}
@@ -505,7 +519,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  /* HERO SECTION (1:1 Web Screenshot Match) */
+  
   heroWrapper: {
     marginBottom: SPACING.md,
   },
@@ -550,7 +564,7 @@ const styles = StyleSheet.create({
   breadcrumbActive: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#22C55E', // Green accent matching screenshots
+    color: '#22C55E',
   },
 
   /* AUTH GUARD CARD */
@@ -643,7 +657,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  /* EMPTY STATE (Matching Screenshots 1, 3, 4: "No Job Found") */
+  
   emptyContainer: {
     margin: SPACING.md,
     paddingVertical: 50,
@@ -695,7 +709,7 @@ const styles = StyleSheet.create({
     color: '#0B3B82',
   },
 
-  /* LISTINGS & JOB CARDS (Matching Screenshot 2 - Haldiram Internship) */
+  
   listingsContainer: {
     paddingHorizontal: SPACING.md,
     gap: 14,
@@ -793,7 +807,7 @@ const styles = StyleSheet.create({
     color: '#0B3B82',
   },
 
-  /* DETAILS MODAL */
+  
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',

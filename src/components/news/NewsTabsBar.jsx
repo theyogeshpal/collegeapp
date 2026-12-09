@@ -29,7 +29,7 @@ export default function NewsTabsBar({ activeTab, onSelectTab }) {
                 </Text>
               </View>
 
-              {/* Active Underline Indicator matching Web Mega-Menu Header */}
+              
               {isActive && <View style={styles.activeIndicator} />}
             </TouchableOpacity>
           );
@@ -58,7 +58,6 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   tabButtonActive: {
-    // Active styling handled by children
   },
   tabContentRow: {
     flexDirection: 'row',

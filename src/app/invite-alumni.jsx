@@ -35,7 +35,7 @@ export default function InviteAlumniScreen() {
 
   // Invite Link
   const inviteCode = user?.alumniId ? user.alumniId.replace(/[^a-zA-Z0-9]/g, '') : 'VCSG2025';
-  const inviteUrl = `https://alumni.vcsguuhf.ac.in/register?ref=${inviteCode}`;
+  const inviteUrl = `https://alumni.nccfdemo.com/register?ref=${inviteCode}`;
 
   // Form states
   const [recipientName, setRecipientName] = useState('');
@@ -134,7 +134,7 @@ export default function InviteAlumniScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Top Navbar */}
+      
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
         <TouchableOpacity
           style={styles.backBtn}
@@ -162,29 +162,22 @@ export default function InviteAlumniScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ========================================================
-              1. HERO SECTION (1:1 Web Screenshot 3)
-              ======================================================== */}
+          
           <LinearGradient
             colors={['#071D3F', '#0B3B82', '#144B9B']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.heroBanner}
           >
-            {/* Top Meta */}
+            
             <View style={styles.heroTopMeta}>
-              <View style={styles.breadcrumbChip}>
-                <Ionicons name="home-outline" size={11} color="#94A3B8" />
-                <Text style={styles.breadcrumbChipText}>Home / More / Invite Alumni</Text>
-              </View>
-
               <View style={styles.badgePill}>
                 <Ionicons name="school" size={11} color="#F7D58B" />
                 <Text style={styles.badgePillText}>VCSG UUHF • ALUMNI NETWORK EXPANSION</Text>
               </View>
             </View>
 
-            {/* Main Headline */}
+            
             <Text style={styles.heroMainTitle}>Invite Your</Text>
             <Text style={styles.heroSubTitle}>Alumni Connections</Text>
 
@@ -193,7 +186,7 @@ export default function InviteAlumniScreen() {
               and faculty members to register and stay connected with the VCSG UUHF family.
             </Text>
 
-            {/* Constellation Graphic Mockup */}
+            
             <View style={styles.constellationWrap}>
               <View style={styles.constellationOuter}>
                 <View style={styles.nodeGlobal}>
@@ -212,7 +205,7 @@ export default function InviteAlumniScreen() {
                   <Text style={styles.nodeText}>Alumni</Text>
                 </View>
 
-                {/* Center Core */}
+                
                 <View style={styles.constellationCenter}>
                   <Ionicons name="school" size={20} color="#F7D58B" />
                   <Text style={styles.constellationCenterText}>VCSG UUHF</Text>
@@ -221,9 +214,7 @@ export default function InviteAlumniScreen() {
             </View>
           </LinearGradient>
 
-          {/* ========================================================
-              2. BLOCK 1: INVITE SOMEONE BACK (1:1 Web Screenshot 3)
-              ======================================================== */}
+          
           <View style={styles.journeyCard}>
             <View style={styles.journeyPillBadge}>
               <Ionicons name="leaf" size={12} color="#0B3B82" />
@@ -238,7 +229,7 @@ export default function InviteAlumniScreen() {
               with a few quick steps.
             </Text>
 
-            {/* Visual Node Diagram */}
+            
             <View style={styles.journeyDiagramRow}>
               <View style={styles.diagramNode}>
                 <Ionicons name="school" size={14} color="#D97706" />
@@ -259,7 +250,7 @@ export default function InviteAlumniScreen() {
               </View>
             </View>
 
-            {/* 3 Step List Items */}
+            
             <View style={styles.featureList}>
               <View style={styles.featureItem}>
                 <View style={[styles.featureIconWrap, { backgroundColor: '#EFF6FF' }]}>
@@ -301,16 +292,14 @@ export default function InviteAlumniScreen() {
             </View>
           </View>
 
-          {/* ========================================================
-              3. BLOCK 2: SEND AN ALUMNI INVITATION FORM (1:1 Web Screenshot 3)
-              ======================================================== */}
+          
           <View style={styles.formCard}>
             <Text style={styles.formCardTitle}>Send an Alumni Invitation</Text>
             <Text style={styles.formCardSubtitle}>
               Share via social channels or enter recipient details below:
             </Text>
 
-            {/* Fast 1-Tap Social Share Row (WhatsApp, FB, Telegram, LinkedIn, X, Mail) */}
+            
             <View style={styles.socialShareRow}>
               <TouchableOpacity
                 style={[styles.socialShareBtn, { backgroundColor: '#25D366' }]}
@@ -361,14 +350,14 @@ export default function InviteAlumniScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Divider */}
+            
             <View style={styles.formDividerRow}>
               <View style={styles.formDividerLine} />
               <Text style={styles.formDividerText}>OR DIRECT EMAIL INVITATION</Text>
               <View style={styles.formDividerLine} />
             </View>
 
-            {/* Recipient Full Name */}
+            
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>
                 Full Name <Text style={styles.reqStar}>*</Text>
@@ -384,7 +373,7 @@ export default function InviteAlumniScreen() {
               </View>
             </View>
 
-            {/* Recipient Email */}
+            
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>
                 E-mail Address <Text style={styles.reqStar}>*</Text>
@@ -402,7 +391,7 @@ export default function InviteAlumniScreen() {
               </View>
             </View>
 
-            {/* Affiliation / Role Dropdown */}
+            
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>
                 University Affiliation / Role <Text style={styles.reqStar}>*</Text>
@@ -481,7 +470,7 @@ export default function InviteAlumniScreen() {
               })()}
             </View>
 
-            {/* Send CTA Button */}
+            
             <TouchableOpacity
               style={[styles.sendOfficialBtn, submitting && styles.sendOfficialBtnDisabled]}
               onPress={handleSendInvite}
@@ -547,7 +536,6 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  // 1. Hero
   heroBanner: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.xl,
@@ -704,7 +692,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  // 2. Journey Card
   journeyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.xl,
@@ -825,7 +812,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 
-  // 3. Form Card
   formCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.xl,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,10 +17,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
+import { adminDashboardApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-// 4 Verticals matching Web Screenshot 2 (media_1794223233822_2331c26a.png)
 const VERTICALS = [
   {
     id: 'infra',
@@ -51,6 +51,40 @@ const VERTICALS = [
 export default function CSRScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [verticalsList, setVerticalsList] = useState(VERTICALS);
+  const [csrData, setCsrData] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    adminDashboardApi.getCSRVerticals()
+      .then((res) => {
+        if (!isMounted) return;
+        const items = res?.data || (Array.isArray(res) ? res : []);
+        if (items.length > 0) {
+          const mapped = items.map((item, idx) => ({
+            id: String(item.id || idx),
+            title: item.title || item.name || 'Vertical',
+            desc: item.description || item.desc || '',
+            isBadge: Boolean(item.is_badge || item.isBadge),
+            image: item.image ? { uri: item.image } : VERTICALS[idx % VERTICALS.length]?.image,
+          }));
+          setVerticalsList(mapped);
+        }
+      })
+      .catch(() => {});
+
+    adminDashboardApi.getCSRDetails()
+      .then((res) => {
+        if (!isMounted) return;
+        const d = res?.data || res || null;
+        if (d) setCsrData(d);
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleDial = (tel = '01348-297808') => {
     Linking.openURL(`tel:${tel}`).catch(() => {
@@ -78,7 +112,7 @@ export default function CSRScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Top Navbar */}
+      
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
         <TouchableOpacity
           style={styles.backBtn}
@@ -101,29 +135,22 @@ export default function CSRScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ========================================================
-            1. HERO SECTION (1:1 Web Screenshot 2)
-            ======================================================== */}
+        
         <LinearGradient
           colors={['#071D3F', '#0B3B82', '#144B9B']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroBanner}
         >
-          {/* Breadcrumbs & Badge */}
+          
           <View style={styles.heroTopMeta}>
-            <View style={styles.breadcrumbChip}>
-              <Ionicons name="home-outline" size={11} color="#94A3B8" />
-              <Text style={styles.breadcrumbChipText}>Home / More / CSR</Text>
-            </View>
-
             <View style={styles.badgePill}>
               <Ionicons name="leaf" size={11} color="#34D399" />
               <Text style={styles.badgePillText}>VCSG UUHF • SUSTAINABLE DEVELOPMENT</Text>
             </View>
           </View>
 
-          {/* Main Headline */}
+          
           <Text style={styles.heroMainTitle}>Community.</Text>
           <Text style={styles.heroSubTitle}>Responsibility. Impact.</Text>
 
@@ -132,7 +159,7 @@ export default function CSRScreen() {
             environmental sustainability, and educational excellence across Uttarakhand.
           </Text>
 
-          {/* Planetary Orbital Graphic Mockup */}
+          
           <View style={styles.orbitContainer}>
             <View style={styles.orbitCircleOuter}>
               <View style={styles.orbitNode1}>
@@ -151,7 +178,7 @@ export default function CSRScreen() {
                 <Text style={styles.nodeText}>Rural Uplift</Text>
               </View>
 
-              {/* Center Green Core */}
+              
               <View style={styles.orbitCenterCore}>
                 <Ionicons name="earth" size={20} color="#FFFFFF" />
                 <Text style={styles.centerCoreText}>CSR & PARTNERS</Text>
@@ -160,11 +187,9 @@ export default function CSRScreen() {
           </View>
         </LinearGradient>
 
-        {/* ========================================================
-            2. MAIN CSR PANORAMA & INTRODUCTION CARD
-            ======================================================== */}
+        
         <View style={styles.mainIntroCard}>
-          {/* Mountain Panoramic Image */}
+          
           <View style={styles.panoramaWrap}>
             <Image
               source={require('../../assets/images/campus_ranichauri.jpg')}
@@ -192,11 +217,9 @@ export default function CSRScreen() {
           </View>
         </View>
 
-        {/* ========================================================
-            3. TWO SUB-CARDS (Projects & CSR Funding)
-            ======================================================== */}
+        
         <View style={styles.subCardsRow}>
-          {/* Card 1: Projects */}
+          
           <View style={styles.subCard}>
             <View style={styles.subCardHeader}>
               <View style={[styles.subCardIconWrap, { backgroundColor: '#ECFDF5' }]}>
@@ -212,7 +235,7 @@ export default function CSRScreen() {
             </Text>
           </View>
 
-          {/* Card 2: CSR Funding */}
+          
           <View style={styles.subCard}>
             <View style={styles.subCardHeader}>
               <View style={[styles.subCardIconWrap, { backgroundColor: '#EFF6FF' }]}>
@@ -231,9 +254,7 @@ export default function CSRScreen() {
           </View>
         </View>
 
-        {/* ========================================================
-            4. FUND RAISING VERTICALS (AREAS OF SUPPORT)
-            ======================================================== */}
+        
         <View style={styles.verticalsSection}>
           <View style={styles.badgeCenterRow}>
             <View style={styles.sectionPillBadge}>
@@ -247,9 +268,9 @@ export default function CSRScreen() {
             education, research, and infrastructure.
           </Text>
 
-          {/* 4 Circular cards */}
+          
           <View style={styles.verticalsGrid}>
-            {VERTICALS.map((vert) => (
+            {verticalsList.map((vert) => (
               <View key={vert.id} style={styles.vertCard}>
                 <View style={styles.vertCircleWrap}>
                   {vert.isBadge ? (
@@ -268,9 +289,7 @@ export default function CSRScreen() {
           </View>
         </View>
 
-        {/* ========================================================
-            5. HOW TO CONTRIBUTE (Cheque/DD & Bank Transfer)
-            ======================================================== */}
+        
         <View style={styles.contributeSection}>
           <View style={styles.badgeCenterRow}>
             <View style={styles.sectionPillBadge}>
@@ -285,7 +304,7 @@ export default function CSRScreen() {
             Official bank accounts and payment instruments authorized for alumni and CSR contributions.
           </Text>
 
-          {/* Card 1: By Cheque/DD */}
+          
           <View style={styles.channelCard}>
             <View style={styles.channelHeader}>
               <View style={[styles.channelIconCircle, { backgroundColor: '#FEF3C7' }]}>
@@ -322,7 +341,7 @@ export default function CSRScreen() {
             </View>
           </View>
 
-          {/* Card 2: By Bank transfer */}
+          
           <View style={[styles.channelCard, { marginTop: 14 }]}>
             <View style={styles.channelHeader}>
               <View style={[styles.channelIconCircle, { backgroundColor: '#EFF6FF' }]}>
@@ -472,7 +491,6 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
 
-  // Orbit Mockup Graphic
   orbitContainer: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -567,7 +585,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  // 2. Panorama Card
   mainIntroCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.xl,
@@ -603,7 +620,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 
-  // 3. Two Sub Cards
   subCardsRow: {
     paddingHorizontal: SPACING.md,
     marginTop: SPACING.lg,
@@ -641,7 +657,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  // 4. Verticals Section
   verticalsSection: {
     marginTop: SPACING.xl,
     paddingHorizontal: SPACING.md,
@@ -735,7 +750,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 
-  // 5. Contribute Section
   contributeSection: {
     marginTop: SPACING.xl,
     paddingHorizontal: SPACING.md,

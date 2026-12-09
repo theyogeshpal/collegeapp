@@ -15,6 +15,47 @@ export const EMPLOYEE_STATUS_OPTIONS = [
   'Remote',
 ];
 
+export const mapJobCategory = (category, jobCategory) => {
+  if (typeof category === 'string' && category.trim() && category !== 'Career Placement' && isNaN(Number(category))) {
+    return category;
+  }
+  if (category?.name) return category.name;
+  const num = Number(jobCategory !== undefined && jobCategory !== null ? jobCategory : category);
+  switch (num) {
+    case 1: return 'Placement';
+    case 2: return 'Internship';
+    case 3: return 'Industrial Visit';
+    case 4: return 'Other Opportunities';
+    default: return 'Placement';
+  }
+};
+
+export const mapEmployeeStatus = (status) => {
+  if (typeof status === 'string' && isNaN(Number(status))) {
+    return status;
+  }
+  const num = Number(status);
+  switch (num) {
+    case 1: return 'Full Time';
+    case 2: return 'Part Time';
+    case 3: return 'Contractual';
+    case 4: return 'Internship';
+    case 5: return 'Remote';
+    default: return 'Full Time';
+  }
+};
+
+export const formatDeadlineDate = (dateStr) => {
+  if (!dateStr || dateStr === 'Open') return 'Open';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+  } catch {
+    return dateStr;
+  }
+};
+
 export const ALL_SHARE_OPPORTUNITIES = [
   {
     id: 'job-3',

@@ -15,11 +15,11 @@ export default function OurProcess() {
         subtitle="A clear, transparent journey from connection to contribution."
       />
 
-      {/* Connected 5-Step Vertical Timeline matching original mobile design */}
+      
       <View style={styles.stepsCard}>
         {(OUR_PROCESS_STEPS || []).map((item, index) => (
           <View key={item.step} style={styles.stepRow}>
-            {/* Left Timeline Indicator */}
+            
             <View style={styles.timelineCol}>
               <View style={styles.stepBadge}>
                 <Text style={styles.stepBadgeText}>{item.step}</Text>
@@ -27,7 +27,7 @@ export default function OurProcess() {
               {index < OUR_PROCESS_STEPS.length - 1 && <View style={styles.verticalLine} />}
             </View>
 
-            {/* Right Content */}
+            
             <View style={styles.stepContent}>
               <View style={styles.titleRow}>
                 <Ionicons

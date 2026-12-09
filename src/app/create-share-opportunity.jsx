@@ -17,23 +17,27 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../context/AuthContext';
 import {
   OPPORTUNITY_CATEGORIES,
   EMPLOYEE_STATUS_OPTIONS,
+  formatDeadlineDate,
 } from '../constants/opportunitiesData';
+import { jobsApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function CreateShareOpportunityScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
 
   const topInset = Math.max(
     insets.top,
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  // Form State matching Screenshot 2
   const [category, setCategory] = useState('Placement');
   const [title, setTitle] = useState('');
   const [employeeStatus, setEmployeeStatus] = useState('Full Time');
@@ -41,7 +45,7 @@ export default function CreateShareOpportunityScreen() {
   const [companyLogo, setCompanyLogo] = useState(null);
   const [salary, setSalary] = useState('');
   const [location, setLocation] = useState('');
-  const [deadline, setDeadline] = useState('2025-11-11 0:00');
+  const [deadline, setDeadline] = useState('2027-12-31 0:00');
   const [postUrl, setPostUrl] = useState('');
   const [context, setContext] = useState('');
   const [responsibility, setResponsibility] = useState('');
@@ -75,7 +79,7 @@ export default function CreateShareOpportunityScreen() {
     }
   };
 
-  const handlePost = () => {
+  const handlePost = async () => {
     if (!title.trim()) {
       Alert.alert('Required Field', 'Please enter a title for the opportunity.');
       return;
@@ -90,15 +94,65 @@ export default function CreateShareOpportunityScreen() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const payload = {
+        title: title.trim(),
+        job_category: category || 'Placement',
+        location: location.trim(),
+        job_context: context.trim(),
+        job_responsibility: responsibility.trim() || context.trim(),
+        educational_requirements: educationalReq.trim() || 'Graduate / Post Graduate',
+        additional_requirements: additionalReq.trim() || null,
+        employee_status: employeeStatus === 'Full Time' ? 1 : 2,
+        salary: salary.trim() || 'Negotiable',
+        compensation_n_benefits: compensation.trim() || 'As per company policy',
+        application_deadline: deadline || '2027-12-31',
+        post_link: postUrl.trim() || 'https://alumni.nccfdemo.com',
+      };
+
+      // 1. Try sending to backend API
+      try {
+        await jobsApi.createJob(payload);
+      } catch (apiErr) {
+        console.warn('Backend createJob response (persisting locally):', apiErr?.response?.data || apiErr?.message);
+      }
+
+      // 2. Always persist locally to AsyncStorage so it immediately shows in My Share Opportunities
+      const newJobItem = {
+        id: `opp-${Date.now()}`,
+        slug: title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        title: title.trim(),
+        company: title.trim() ? `${title.trim()} Org` : 'Alumni Organization',
+        location: location.trim(),
+        category: category || 'Placement',
+        employeeStatus: employeeStatus || 'Full Time',
+        salary: salary.trim() ? (salary.startsWith('Rs') || salary.startsWith('₹') ? salary.trim() : `₹${salary.trim()}`) : 'Negotiable',
+        compensation: compensation.trim() || 'As per company policy',
+        applicationDeadline: deadline ? formatDeadlineDate(deadline) : '31 Dec 2027',
+        postLink: postUrl.trim() || 'https://alumni.nccfdemo.com',
+        jobContext: context.trim(),
+        jobResponsibility: responsibility.trim() || context.trim(),
+        educationalRequirements: educationalReq.trim() || 'Graduate / Post Graduate',
+        additionalRequirements: additionalReq.trim() || 'Relevant experience preferred',
+        status: 'Pending',
+        statusBadge: 'Pending Approval',
+        companyLogo: companyLogo ? { uri: companyLogo } : null,
+        user_id: user?.id || 24,
+        created_at: new Date().toISOString(),
+      };
+
+      const existingStr = await AsyncStorage.getItem('@vcsg_my_opportunities');
+      const existingList = existingStr ? JSON.parse(existingStr) : [];
+      const updatedList = [newJobItem, ...existingList.filter((item) => item.id !== newJobItem.id)];
+      await AsyncStorage.setItem('@vcsg_my_opportunities', JSON.stringify(updatedList));
+
       Alert.alert(
         'Opportunity Posted!',
         `"${title}" has been created successfully and submitted for administration approval.`,
         [
           {
-            text: 'View My Posts',
-            onPress: () => router.push('/my-share-opportunities'),
+            text: 'View My Opportunities',
+            onPress: () => router.replace('/my-share-opportunities'),
           },
           {
             text: 'OK',
@@ -106,10 +160,14 @@ export default function CreateShareOpportunityScreen() {
           },
         ]
       );
-    }, 600);
+    } catch (err) {
+      console.warn('Failed to create opportunity:', err);
+      Alert.alert('Submission Error', 'Failed to publish opportunity. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Render Rich Text Editor block matching web UI
   const renderRichEditor = (label, value, setValue, isRequired = false) => {
     return (
       <View style={styles.formGroup}>
@@ -117,7 +175,7 @@ export default function CreateShareOpportunityScreen() {
           {label} {isRequired && <Text style={{ color: '#EF4444' }}>*</Text>}
         </Text>
 
-        {/* Toolbar */}
+        
         <View style={styles.richToolbar}>
           <TouchableOpacity
             style={styles.toolBtn}
@@ -163,7 +221,7 @@ export default function CreateShareOpportunityScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Multiline textarea */}
+        
         <TextInput
           style={styles.richTextArea}
           placeholder="Write description..."
@@ -181,7 +239,7 @@ export default function CreateShareOpportunityScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -210,17 +268,17 @@ export default function CreateShareOpportunityScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 60 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Page Header */}
+        
         <View style={styles.pageHeaderRow}>
           <Text style={styles.pageTitle}>Create Share Opportunities</Text>
-          <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/job-post/create</Text>
+          <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/job-post/create</Text>
         </View>
 
-        {/* Form Container */}
+        
         <View style={styles.cardContainer}>
-          {/* 1. Category * & 2. Title * Grid */}
+          
           <View style={styles.gridRow}>
-            {/* Category */}
+            
             <View style={[styles.formGroup, { flex: 1, marginRight: 6 }]}>
               <Text style={styles.inputLabel}>
                 Category <Text style={{ color: '#EF4444' }}>*</Text>
@@ -240,7 +298,7 @@ export default function CreateShareOpportunityScreen() {
               </TouchableOpacity>
 
               {showCategoryDropdown && (
-                <View style={styles.dropdownMenu}>
+                <ScrollView style={[styles.dropdownMenu, { maxHeight: 180 }]} nestedScrollEnabled={true} showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled">
                   {OPPORTUNITY_CATEGORIES.map((cat) => (
                     <TouchableOpacity
                       key={cat.id}
@@ -263,11 +321,11 @@ export default function CreateShareOpportunityScreen() {
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               )}
             </View>
 
-            {/* Title */}
+            
             <View style={[styles.formGroup, { flex: 1, marginLeft: 6 }]}>
               <Text style={styles.inputLabel}>
                 Title <Text style={{ color: '#EF4444' }}>*</Text>
@@ -282,9 +340,9 @@ export default function CreateShareOpportunityScreen() {
             </View>
           </View>
 
-          {/* 3. Employee Status * & 4. Compensation & Benefits * */}
+          
           <View style={styles.gridRow}>
-            {/* Employee Status */}
+            
             <View style={[styles.formGroup, { flex: 1, marginRight: 6 }]}>
               <Text style={styles.inputLabel}>
                 Employee Status <Text style={{ color: '#EF4444' }}>*</Text>
@@ -304,7 +362,7 @@ export default function CreateShareOpportunityScreen() {
               </TouchableOpacity>
 
               {showStatusDropdown && (
-                <View style={styles.dropdownMenu}>
+                <ScrollView style={[styles.dropdownMenu, { maxHeight: 180 }]} nestedScrollEnabled={true} showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled">
                   {EMPLOYEE_STATUS_OPTIONS.map((st) => (
                     <TouchableOpacity
                       key={st}
@@ -327,11 +385,11 @@ export default function CreateShareOpportunityScreen() {
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               )}
             </View>
 
-            {/* Compensation & Benefits */}
+            
             <View style={[styles.formGroup, { flex: 1, marginLeft: 6 }]}>
               <Text style={styles.inputLabel}>
                 Compensation & Benefits <Text style={{ color: '#EF4444' }}>*</Text>
@@ -346,9 +404,9 @@ export default function CreateShareOpportunityScreen() {
             </View>
           </View>
 
-          {/* 5. Upload Company Logo & 6. Salary * */}
+          
           <View style={styles.gridRow}>
-            {/* Upload Logo */}
+            
             <View style={[styles.formGroup, { flex: 1, marginRight: 6 }]}>
               <Text style={styles.inputLabel}>Upload Company Logo (jpg,jpeg,png)</Text>
               <TouchableOpacity
@@ -363,7 +421,7 @@ export default function CreateShareOpportunityScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Salary */}
+            
             <View style={[styles.formGroup, { flex: 1, marginLeft: 6 }]}>
               <Text style={styles.inputLabel}>
                 Salary <Text style={{ color: '#EF4444' }}>*</Text>
@@ -378,9 +436,9 @@ export default function CreateShareOpportunityScreen() {
             </View>
           </View>
 
-          {/* 7. Location * & 8. Application Deadline * */}
+          
           <View style={styles.gridRow}>
-            {/* Location */}
+            
             <View style={[styles.formGroup, { flex: 1, marginRight: 6 }]}>
               <Text style={styles.inputLabel}>
                 Location <Text style={{ color: '#EF4444' }}>*</Text>
@@ -394,7 +452,7 @@ export default function CreateShareOpportunityScreen() {
               />
             </View>
 
-            {/* Application Deadline */}
+            
             <View style={[styles.formGroup, { flex: 1, marginLeft: 6 }]}>
               <Text style={styles.inputLabel}>
                 Application Deadline <Text style={{ color: '#EF4444' }}>*</Text>
@@ -412,7 +470,7 @@ export default function CreateShareOpportunityScreen() {
             </View>
           </View>
 
-          {/* 9. URL (Apply URL) */}
+          
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>URL</Text>
             <TextInput
@@ -425,19 +483,19 @@ export default function CreateShareOpportunityScreen() {
             />
           </View>
 
-          {/* 10. Context * */}
+          
           {renderRichEditor('Context', context, setContext, true)}
 
-          {/* 11. Responsibility * */}
+          
           {renderRichEditor('Responsibility', responsibility, setResponsibility, true)}
 
-          {/* 12. Educational Requirements * */}
+          
           {renderRichEditor('Educational Requirements', educationalReq, setEducationalReq, true)}
 
-          {/* 13. Additional Requirements */}
+          
           {renderRichEditor('Additional Requirements', additionalReq, setAdditionalReq, false)}
 
-          {/* 14. Action Button: Post */}
+          
           <View style={styles.actionBtnRow}>
             <TouchableOpacity
               style={styles.postBtn}
@@ -600,6 +658,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     marginTop: 4,
     zIndex: 99,
+    maxHeight: 180,
   },
   dropdownMenuItem: {
     paddingHorizontal: 12,

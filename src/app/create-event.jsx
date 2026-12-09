@@ -15,12 +15,26 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import { eventsApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const CATEGORY_ID_MAP = {
+  'All': 4,
+  'Reunions': 5,
+  'Webinors': 6,
+  'Games': 7,
+  'Alumni Meet': 4,
+  'Webinar & Academic Keynote': 6,
+  'Cultural & Sports Gathering': 7,
+  'Career & Placement Fair': 4,
+  'Training & Forestry Workshop': 6,
+};
 
 const CATEGORIES = [
   'All',
@@ -101,7 +115,9 @@ export default function CreateEventScreen() {
     }
   };
 
-  const handlePublish = () => {
+  const [submitting, setSubmitting] = useState(false);
+
+  const handlePublish = async () => {
     if (!title.trim()) {
       Alert.alert('Required Field', 'Please enter Event Title.');
       return;
@@ -119,16 +135,85 @@ export default function CreateEventScreen() {
       return;
     }
 
-    Alert.alert(
-      'Event Published Successfully!',
-      `"${title}" has been created and submitted to the VCSG UUHF Central Alumni Registry.\n\nOrganized by: ${user?.name || 'Verified Alumni'}\nVenue: ${location}\nSeats: ${totalSeats}`,
-      [
-        {
-          text: 'View in Directory',
-          onPress: () => router.replace('/(tabs)/events'),
-        },
-      ]
-    );
+    setSubmitting(true);
+    try {
+      const trimmed = date.trim();
+      let formattedDate = '2026-11-20 10:00:00';
+      if (trimmed.includes(' ')) {
+        const [d, t] = trimmed.split(' ');
+        const timeFormatted = t.includes(':')
+          ? (t.split(':').length === 2 ? `${t}:00` : t)
+          : '10:00:00';
+        formattedDate = `${d} ${timeFormatted}`;
+      } else if (trimmed.includes('T')) {
+        const [d, t] = trimmed.split('T');
+        const timeFormatted = t.includes(':')
+          ? (t.split(':').length === 2 ? `${t}:00` : t)
+          : '10:00:00';
+        formattedDate = `${d} ${timeFormatted}`;
+      } else if (trimmed) {
+        formattedDate = `${trimmed} 10:00:00`;
+      }
+
+      const categoryId = CATEGORY_ID_MAP[category] || 4;
+      const isPaid = eventType.includes('Paid');
+
+      const payload = {
+        title: title.trim(),
+        description: description.trim(),
+        date: formattedDate,
+        location: location.trim(),
+        event_category_id: categoryId,
+        category_id: categoryId,
+        type: isPaid ? 2 : 1,
+        number_of_ticket: parseInt(totalSeats, 10) || 100,
+        price: isPaid ? 500 : 0,
+        thumbnail: 0,
+      };
+
+      const res = await eventsApi.createEvent(payload);
+      if (res && res.success === false) {
+        const errMsg = res.message || (res.errors ? Object.values(res.errors).flat().join('\n') : 'Server rejected event creation');
+        throw new Error(errMsg);
+      }
+
+      // Also persist to local cache for instant zero-latency appearance in My Events
+      const newEventObj = {
+        id: res?.data?.id || Date.now(),
+        title: title.trim(),
+        category: category,
+        type: isPaid ? 'Paid' : 'Free',
+        dateTime: formattedDate,
+        location: location.trim(),
+        status: 'Pending',
+        isMyCreation: true,
+      };
+
+      try {
+        const stored = await AsyncStorage.getItem('@vcsg_my_events');
+        const list = stored ? JSON.parse(stored) : [];
+        list.unshift(newEventObj);
+        await AsyncStorage.setItem('@vcsg_my_events', JSON.stringify(list));
+      } catch (storageErr) {
+        console.warn('AsyncStorage cache error:', storageErr);
+      }
+
+      Alert.alert(
+        'Event Published Successfully!',
+        `"${title}" has been created and submitted to the VCSG UUHF Central Alumni Registry.\n\nOrganized by: ${user?.name || 'Verified Alumni'}\nVenue: ${location}\nSeats: ${totalSeats}`,
+        [
+          {
+            text: 'View My Events',
+            onPress: () => router.replace('/my-events'),
+          },
+        ]
+      );
+    } catch (err) {
+      console.warn('Failed to publish event:', err);
+      Alert.alert('Submission Error', err?.message || 'Could not create event. Please verify your inputs and try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -137,7 +222,7 @@ export default function CreateEventScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
     >
-      {/* 1. TOP NAVBAR */}
+      
       <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -162,7 +247,7 @@ export default function CreateEventScreen() {
             Publish and schedule an official alumni gathering or reunion for VCSG UUHF scholars.
           </Text>
 
-          {/* FIELD 1: EVENT TITLE */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               Event Title <Text style={styles.reqStar}>*</Text>
@@ -176,7 +261,7 @@ export default function CreateEventScreen() {
             />
           </View>
 
-          {/* FIELD 2: DATE */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               Date <Text style={styles.reqStar}>*</Text>
@@ -199,9 +284,9 @@ export default function CreateEventScreen() {
             </View>
           </View>
 
-          {/* FIELD 3: EVENT CATEGORY & EVENT TYPE (2-Column or Stacked) */}
+          
           <View style={styles.rowTwoCol}>
-            {/* Category Dropdown */}
+            
             <View style={styles.colHalf}>
               <Text style={styles.inputLabel}>
                 Event Category <Text style={styles.reqStar}>*</Text>
@@ -218,7 +303,7 @@ export default function CreateEventScreen() {
               </TouchableOpacity>
 
               {showCategoryPicker && (
-                <View style={styles.dropdownMenu}>
+                <ScrollView style={[styles.dropdownMenu, { maxHeight: 180 }]} nestedScrollEnabled={true} showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled">
                   {CATEGORIES.map((cat) => (
                     <TouchableOpacity
                       key={cat}
@@ -241,11 +326,11 @@ export default function CreateEventScreen() {
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               )}
             </View>
 
-            {/* Event Type Dropdown */}
+            
             <View style={styles.colHalf}>
               <Text style={styles.inputLabel}>
                 Event Type <Text style={styles.reqStar}>*</Text>
@@ -262,7 +347,7 @@ export default function CreateEventScreen() {
               </TouchableOpacity>
 
               {showTypePicker && (
-                <View style={styles.dropdownMenu}>
+                <ScrollView style={[styles.dropdownMenu, { maxHeight: 180 }]} nestedScrollEnabled={true} showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled">
                   {EVENT_TYPES.map((type) => (
                     <TouchableOpacity
                       key={type}
@@ -285,12 +370,12 @@ export default function CreateEventScreen() {
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               )}
             </View>
           </View>
 
-          {/* FIELD 4: TOTAL SEATS */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               Total Seats <Text style={styles.reqStar}>*</Text>
@@ -305,7 +390,7 @@ export default function CreateEventScreen() {
             />
           </View>
 
-          {/* FIELD 5: LOCATION */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               Location <Text style={styles.reqStar}>*</Text>
@@ -321,13 +406,13 @@ export default function CreateEventScreen() {
             />
           </View>
 
-          {/* FIELD 6: DESCRIPTION (with Toolbar mockup) */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               Description <Text style={styles.reqStar}>*</Text>
             </Text>
             <View style={styles.editorWrap}>
-              {/* Rich text formatting bar */}
+              
               <View style={styles.editorToolbar}>
                 <TouchableOpacity style={styles.toolbarBtn}>
                   <Text style={styles.toolbarBtnBold}>B</Text>
@@ -359,7 +444,7 @@ export default function CreateEventScreen() {
             </View>
           </View>
 
-          {/* FIELD 7: UPLOAD IMAGE (jpg, jpeg, png) * */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               Upload Image (jpg, jpeg, png) <Text style={styles.reqStar}>*</Text>
@@ -385,7 +470,7 @@ export default function CreateEventScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* FIELD 8: TICKET IMAGE (jpg, jpeg, png) */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Ticket Image (jpg, jpeg, png)</Text>
             <TouchableOpacity
@@ -409,7 +494,7 @@ export default function CreateEventScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* FIELD 9: UPLOAD FILES (pdf, doc, docx, xls, xlsx) */}
+          
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Upload Files (pdf, doc, docx, xls, xlsx)</Text>
             <TouchableOpacity
@@ -432,7 +517,7 @@ export default function CreateEventScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* FIELD 10: PUBLISH BUTTON */}
+          
           <TouchableOpacity
             style={styles.publishBtn}
             activeOpacity={0.85}
@@ -581,6 +666,7 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
     borderRadius: RADIUS.md,
     ...SHADOWS.large,
+    maxHeight: 180,
   },
   dropdownMenuItem: {
     paddingVertical: 9,

@@ -23,7 +23,7 @@ export default function AlumniHeaderHero({
         style={styles.gradientBg}
       />
 
-      {/* Decorative concentric radar circles representing global eminence */}
+      
       <View style={styles.decorativeCircleOuter}>
         <View style={styles.decorativeCircleMid}>
           <View style={styles.centerBadge}>
@@ -33,9 +33,9 @@ export default function AlumniHeaderHero({
         </View>
       </View>
 
-      {/* Content */}
+      
       <View style={styles.content}>
-        {/* Dual Badges */}
+        
         <View style={styles.badgeRow}>
           <View style={styles.badgePill}>
             <Ionicons name="school" size={10} color={COLORS.goldLight} style={{ marginRight: 4 }} />
@@ -48,17 +48,11 @@ export default function AlumniHeaderHero({
           </View>
         </View>
 
-        {/* Title */}
+        
         <Text style={styles.heroTitle}>{title}</Text>
 
-        {/* Subtitle */}
+        
         <Text style={styles.heroSubtitle}>{subtitle}</Text>
-
-        {/* Breadcrumb Row */}
-        <View style={styles.breadcrumbRow}>
-          <Ionicons name="home-outline" size={12} color="#94A3B8" />
-          <Text style={styles.breadcrumbText}>{breadcrumb}</Text>
-        </View>
       </View>
     </View>
   );

@@ -17,7 +17,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
-import { INITIAL_RECRUIT_CAMPUS_LEADS } from '../constants/csrData';
+import { jobsApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -54,7 +54,7 @@ export default function RecruitCampusScreen() {
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!name.trim()) {
       Alert.alert('Required Field', 'Please enter your contact name.');
       return;
@@ -73,39 +73,32 @@ export default function RecruitCampusScreen() {
     }
 
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-
-      // Record lead in memory/store
-      const newLead = {
-        id: `rc-${Date.now()}`,
-        batch: selectedBatch.replace(/[^0-9]/g, '').slice(0, 4) || '2025',
-        name: name.trim(),
+    try {
+      await jobsApi.submitCampusRecruitment({
+        company_name: companyName.trim() || 'Hiring Partner',
+        contact_person: name.trim(),
         email: email.trim(),
-        contactNo: contactNo.trim(),
-        message: companyName.trim()
-          ? `[${companyName.trim()}] ${message.trim()}`
-          : message.trim(),
-        date: new Date().toLocaleDateString('en-GB'),
-        status: 'Pending',
-      };
-      INITIAL_RECRUIT_CAMPUS_LEADS.unshift(newLead);
+        phone: contactNo.trim(),
+        designation: selectedBatch,
+        description: message.trim(),
+      });
 
       Alert.alert(
         'Proposal Dispatched',
         'Thank you! Your campus recruitment request has been submitted to the VCSG UUHF Training & Placement Cell. Our coordinator will contact you shortly.',
         [
           {
-            text: 'View Admin Records',
-            onPress: () => router.push('/admin/recruit-campus'),
-          },
-          {
             text: 'OK',
             onPress: () => router.back(),
           },
         ]
       );
-    }, 700);
+    } catch (err) {
+      console.warn('Failed to submit campus recruitment:', err);
+      Alert.alert('Submission Error', 'Failed to submit recruitment request. Please check your network and try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleOpenPlacementPortal = () => {
@@ -122,7 +115,7 @@ export default function RecruitCampusScreen() {
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent={false} />
 
-        {/* Top Header */}
+        
         <View style={[styles.topHeader, { paddingTop: topInset + 6 }]}>
           <View style={styles.topHeaderContent}>
             <TouchableOpacity
@@ -154,7 +147,7 @@ export default function RecruitCampusScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Hero Banner */}
+          
           <View style={styles.heroBanner}>
             <View style={styles.badgeRow}>
               <View style={styles.heroBadge}>
@@ -179,14 +172,14 @@ export default function RecruitCampusScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Recruitment Form Card */}
+          
           <View style={styles.formCard}>
             <Text style={styles.formCardTitle}>Recruitment Inquiry Form</Text>
             <Text style={styles.formCardSub}>
               Fill in your organization details to schedule a placement drive or invite applications.
             </Text>
 
-            {/* Field: Name */}
+            
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>
                 Full Name / Recruiter Name <Text style={styles.star}>*</Text>
@@ -200,7 +193,7 @@ export default function RecruitCampusScreen() {
               />
             </View>
 
-            {/* Field: Company Name */}
+            
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>Company / Organization Name</Text>
               <TextInput
@@ -212,7 +205,7 @@ export default function RecruitCampusScreen() {
               />
             </View>
 
-            {/* Field: Email */}
+            
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>
                 Official Email Address <Text style={styles.star}>*</Text>
@@ -228,7 +221,7 @@ export default function RecruitCampusScreen() {
               />
             </View>
 
-            {/* Field: Contact No */}
+            
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>
                 Contact Phone Number <Text style={styles.star}>*</Text>
@@ -243,7 +236,7 @@ export default function RecruitCampusScreen() {
               />
             </View>
 
-            {/* Field: Target Batch */}
+            
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>
                 Target Graduating Batch / Stream <Text style={styles.star}>*</Text>
@@ -262,7 +255,7 @@ export default function RecruitCampusScreen() {
               </TouchableOpacity>
 
               {showBatchDropdown && (
-                <View style={styles.dropdownList}>
+                <ScrollView style={[styles.dropdownList, { maxHeight: 180 }]} nestedScrollEnabled={true} showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled">
                   {BATCH_OPTIONS.map((batch) => (
                     <TouchableOpacity
                       key={batch}
@@ -288,11 +281,11 @@ export default function RecruitCampusScreen() {
                       )}
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               )}
             </View>
 
-            {/* Field: Message */}
+            
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>
                 Role Description, Openings & Package <Text style={styles.star}>*</Text>
@@ -308,7 +301,7 @@ export default function RecruitCampusScreen() {
               />
             </View>
 
-            {/* Submit Button */}
+            
             <TouchableOpacity
               style={styles.submitBtn}
               onPress={handleSubmit}
@@ -322,7 +315,7 @@ export default function RecruitCampusScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Quick Help Box */}
+          
           <View style={styles.helpBox}>
             <Ionicons name="information-circle-outline" size={20} color="#0B3B82" />
             <View style={{ flex: 1 }}>

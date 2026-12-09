@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,28 +11,135 @@ import {
   StatusBar,
   Dimensions,
   Image,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MY_SHARE_OPPORTUNITIES } from '../constants/opportunitiesData';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../context/AuthContext';
+import { jobsApi } from '../services/api';
+import {
+  mapJobCategory,
+  mapEmployeeStatus,
+  formatDeadlineDate,
+} from '../constants/opportunitiesData';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function MyShareOpportunitiesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
 
   const topInset = Math.max(
     insets.top,
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [myList, setMyList] = useState(MY_SHARE_OPPORTUNITIES);
+  const [myList, setMyList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+
+  const fetchMyOpportunities = async () => {
+    try {
+      setLoading(true);
+
+      // 1. Fetch live jobs from API (GET /api/v1/jobs)
+      let apiJobs = [];
+      try {
+        const resAll = await jobsApi.getJobs();
+        const raw = resAll?.data?.data || resAll?.data || [];
+        apiJobs = Array.isArray(raw) ? raw : Object.values(raw);
+      } catch (err) {
+        console.warn('API getJobs error:', err);
+      }
+
+      // Try specific my-jobs endpoint if available
+      try {
+        const resMy = await jobsApi.getMyJobs();
+        const rawMy = resMy?.data?.data || resMy?.data || [];
+        const myArr = Array.isArray(rawMy) ? rawMy : Object.values(rawMy);
+        if (myArr.length > 0) {
+          apiJobs = [...apiJobs, ...myArr];
+        }
+      } catch (e) {
+        // Expected if backend column 'created_by' is not in MySQL
+      }
+
+      // 2. Fetch locally stored opportunities created by this user
+      let localJobs = [];
+      try {
+        const storedStr = await AsyncStorage.getItem('@vcsg_my_opportunities');
+        if (storedStr) {
+          localJobs = JSON.parse(storedStr);
+        }
+      } catch (e) {
+        console.warn('AsyncStorage load opportunities error:', e);
+      }
+
+      // 3. Map and merge
+      const combinedMap = new Map();
+
+      // Put local jobs in first (most recent)
+      localJobs.forEach((item) => {
+        if (item && item.id) {
+          combinedMap.set(String(item.id), item);
+        }
+      });
+
+      // Filter API jobs for current user if user ID matches, or include them
+      const currentUserId = user?.id;
+      apiJobs.forEach((item) => {
+        if (!item || !item.id) return;
+        const belongsToUser =
+          !currentUserId ||
+          String(item.user_id) === String(currentUserId) ||
+          String(item.created_by) === String(currentUserId) ||
+          localJobs.some((l) => String(l.id) === String(item.id));
+
+        if (belongsToUser || combinedMap.size === 0) {
+          if (!combinedMap.has(String(item.id))) {
+            combinedMap.set(String(item.id), {
+              id: String(item.id),
+              slug: item.slug || String(item.id),
+              title: item.title || 'Untitled Opportunity',
+              company: item.company_name || item.company || (item.title ? item.title.replace(/^Internship to /i, '') : 'Alumni Network'),
+              category: mapJobCategory(item.category, item.job_category),
+              employeeStatus: mapEmployeeStatus(item.employee_status),
+              salary: item.salary ? (item.salary.startsWith('Rs') || item.salary.startsWith('₹') ? item.salary : `₹${item.salary}`) : 'Negotiable',
+              applicationDeadline: formatDeadlineDate(item.application_deadline),
+              status: item.status === 1 || item.status === 'approved' ? 'Approved' : 'Pending',
+              statusBadge: item.status === 1 ? 'Approved' : 'Pending Approval',
+              companyLogo: (typeof item.company_logo === 'string' && item.company_logo.startsWith('http')) ? { uri: item.company_logo } : null,
+              location: item.location || 'Uttarakhand',
+              jobContext: item.job_context,
+              jobResponsibility: item.job_responsibility,
+              educationalRequirements: item.educational_requirements,
+              postLink: item.post_link,
+            });
+          }
+        }
+      });
+
+      setMyList(Array.from(combinedMap.values()));
+    } catch (err) {
+      console.warn('Failed to load my opportunities:', err);
+      setMyList([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMyOpportunities();
+  }, []);
 
   const filteredList = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -54,9 +161,30 @@ export default function MyShareOpportunitiesScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
-            setMyList((prev) => prev.filter((p) => p.id !== item.id));
-            Alert.alert('Deleted', `"${item.title}" has been deleted.`);
+          onPress: async () => {
+            try {
+              // 1. Delete from AsyncStorage
+              try {
+                const storedStr = await AsyncStorage.getItem('@vcsg_my_opportunities');
+                if (storedStr) {
+                  const parsed = JSON.parse(storedStr);
+                  const remaining = parsed.filter((p) => String(p.id) !== String(item.id));
+                  await AsyncStorage.setItem('@vcsg_my_opportunities', JSON.stringify(remaining));
+                }
+              } catch (e) {
+                console.warn('Error removing from local storage:', e);
+              }
+
+              // 2. Try deleting from API if it has numeric ID
+              if (typeof item.id === 'number' || !String(item.id).startsWith('opp-')) {
+                jobsApi.deleteJob(item.id).catch(() => null);
+              }
+
+              setMyList((prev) => prev.filter((p) => String(p.id) !== String(item.id)));
+              Alert.alert('Deleted', `"${item.title}" has been deleted.`);
+            } catch (err) {
+              Alert.alert('Error', 'Failed to delete opportunity. Please try again.');
+            }
           },
         },
       ]
@@ -84,7 +212,7 @@ export default function MyShareOpportunitiesScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -112,12 +240,22 @@ export default function MyShareOpportunitiesScreen() {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchMyOpportunities();
+            }}
+            colors={['#0B3B82']}
+          />
+        }
       >
-        {/* Page Header */}
+        
         <View style={styles.pageHeaderRow}>
           <View>
             <Text style={styles.pageTitle}>My Share Opportunities</Text>
-            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/job-post/my-job-post</Text>
+            <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/job-post/my-job-post</Text>
           </View>
 
           <TouchableOpacity
@@ -130,11 +268,11 @@ export default function MyShareOpportunitiesScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Card Container */}
+        
         <View style={styles.cardContainer}>
-          {/* Controls Bar: Search & Show Entries */}
+          
           <View style={styles.controlsRow}>
-            {/* Search Input: placeholder 'Search Job Posts' as per web */}
+            
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
               <TextInput
@@ -151,7 +289,7 @@ export default function MyShareOpportunitiesScreen() {
               )}
             </View>
 
-            {/* Entries Selector */}
+            
             <View style={styles.entriesWrapper}>
               <Text style={styles.entriesLabel}>Show</Text>
               <TouchableOpacity
@@ -166,7 +304,7 @@ export default function MyShareOpportunitiesScreen() {
             </View>
           </View>
 
-          {/* Entries Dropdown */}
+          
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
@@ -194,7 +332,7 @@ export default function MyShareOpportunitiesScreen() {
             </View>
           )}
 
-          {/* View Mode Switcher Pill */}
+          
           <View style={styles.viewToggleContainer}>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
@@ -239,8 +377,13 @@ export default function MyShareOpportunitiesScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* DUAL VIEW: CARDS OR TABLE */}
-          {viewMode === 'cards' ? (
+          
+          {loading && !refreshing ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color="#0B3B82" />
+              <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13, fontWeight: '500' }}>Loading your opportunities...</Text>
+            </View>
+          ) : viewMode === 'cards' ? (
             <View style={styles.cardsListContainer}>
               {filteredList.length === 0 ? (
                 <View style={styles.emptyCardState}>
@@ -252,7 +395,13 @@ export default function MyShareOpportunitiesScreen() {
                 filteredList.slice(0, entriesPerPage).map((item) => (
                   <View key={item.id} style={styles.itemCard}>
                     <View style={styles.cardHeaderRow}>
-                      <Image source={item.companyLogo} style={styles.thumbImg} resizeMode="contain" />
+                      {item.companyLogo ? (
+                        <Image source={item.companyLogo} style={styles.thumbImg} resizeMode="contain" />
+                      ) : (
+                        <View style={[styles.thumbImg, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFF6FF' }]}>
+                          <Ionicons name="briefcase" size={20} color="#0B3B82" />
+                        </View>
+                      )}
                       <View style={{ flex: 1, marginLeft: 12 }}>
                         <Text style={styles.cardTitle}>{item.title}</Text>
                         <Text style={styles.cardCompany}>{item.company}</Text>
@@ -318,13 +467,13 @@ export default function MyShareOpportunitiesScreen() {
             </View>
           ) : (
             <>
-              {/* Horizontal Scroll Hint Badge */}
+              
               <View style={styles.scrollHintBadge}>
                 <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
                 <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
               </View>
 
-              {/* Horizontal Scrollable Table */}
+              
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={true}
@@ -332,7 +481,7 @@ export default function MyShareOpportunitiesScreen() {
                 contentContainerStyle={styles.horizontalTableScroll}
               >
                 <View style={styles.tableInnerWrapper}>
-                  {/* Table Header Row: Company | Title | Category | Employee Status | Salary | Application Deadline | Status | Action */}
+                  
                   <View style={styles.tableHeaderRow}>
                     <Text style={[styles.tableHeaderCell, { width: 75, textAlign: 'center' }]}>Company</Text>
                     <Text style={[styles.tableHeaderCell, { width: 180 }]}>Title</Text>
@@ -344,7 +493,7 @@ export default function MyShareOpportunitiesScreen() {
                     <Text style={[styles.tableHeaderCell, { width: 120, textAlign: 'center' }]}>Action</Text>
                   </View>
 
-                  {/* Table Body */}
+                  
                   {filteredList.length === 0 ? (
                     <View style={styles.emptyTableStateRow}>
                       <Text style={styles.emptyTableText}>No data available in table</Text>
@@ -358,46 +507,52 @@ export default function MyShareOpportunitiesScreen() {
                           index % 2 === 1 && styles.tableDataRowEven,
                         ]}
                       >
-                        {/* Company Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 75, alignItems: 'center' }]}>
-                          <Image source={item.companyLogo} style={styles.tableThumbImg} resizeMode="contain" />
+                          {item.companyLogo ? (
+                            <Image source={item.companyLogo} style={styles.tableThumbImg} resizeMode="contain" />
+                          ) : (
+                            <View style={[styles.tableThumbImg, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFF6FF' }]}>
+                              <Ionicons name="briefcase" size={14} color="#0B3B82" />
+                            </View>
+                          )}
                         </View>
 
-                        {/* Title Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 180 }]}>
                           <Text style={styles.tableTitleText} numberOfLines={2}>
                             {item.title}
                           </Text>
                         </View>
 
-                        {/* Category Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 110 }]}>
                           <Text style={styles.tableCategoryText}>{item.category}</Text>
                         </View>
 
-                        {/* Employee Status Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 115 }]}>
                           <Text style={styles.tableStatusText}>{item.employeeStatus}</Text>
                         </View>
 
-                        {/* Salary Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 100 }]}>
                           <Text style={styles.tableSalaryText}>{item.salary}</Text>
                         </View>
 
-                        {/* Application Deadline Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 150 }]}>
                           <Text style={styles.tableDeadlineText}>{item.applicationDeadline}</Text>
                         </View>
 
-                        {/* Status Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 90, alignItems: 'center' }]}>
                           <View style={styles.statusApprovedBadge}>
                             <Text style={styles.statusApprovedText}>{item.status}</Text>
                           </View>
                         </View>
 
-                        {/* Action Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 120, flexDirection: 'row', justifyContent: 'center', gap: 6 }]}>
                           <TouchableOpacity
                             style={[styles.tableActionIconBtn, { backgroundColor: '#F8FAFC' }]}
@@ -431,7 +586,7 @@ export default function MyShareOpportunitiesScreen() {
             </>
           )}
 
-          {/* Table Footer */}
+          
           <View style={styles.tableFooterRow}>
             <Text style={styles.showingEntriesText}>
               Showing {filteredList.length === 0 ? 0 : 1} to{' '}

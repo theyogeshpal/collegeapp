@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,11 +10,13 @@ import {
   StatusBar,
   Dimensions,
   Image,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ALL_STORIES_LIST } from '../constants/storiesData';
+import { feedApi } from '../services/api';
 import { COLORS } from '../constants/theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -29,6 +31,30 @@ const CATEGORIES = [
   'Philanthropy & Giving',
 ];
 
+const getTimeAgo = (dateStr) => {
+  if (!dateStr) return '1 year ago';
+  try {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffSec = Math.max(0, Math.floor((now - date) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDays = Math.floor(diffHr / 24);
+    if (diffDays < 7) return `${diffDays}d ago`;
+    const diffWeeks = Math.floor(diffDays / 7);
+    if (diffDays < 30) return `${diffWeeks} ${diffWeeks === 1 ? 'week' : 'weeks'} ago`;
+    const diffMonths = Math.floor(diffDays / 30);
+    if (diffDays < 365) return `${diffMonths} ${diffMonths === 1 ? 'month' : 'months'} ago`;
+    const diffYears = Math.floor(diffDays / 365);
+    return `${diffYears} ${diffYears === 1 ? 'year' : 'years'} ago`;
+  } catch (e) {
+    return '1 year ago';
+  }
+};
+
 export default function AllStoriesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -40,9 +66,42 @@ export default function AllStoriesScreen() {
 
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [stories, setStories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchStories = async () => {
+    try {
+      const res = await feedApi.getStories();
+      const raw = res?.data || res || [];
+      const list = Array.isArray(raw) ? raw : (raw.data || []);
+      const formatted = list.map((s) => ({
+        id: s.id,
+        title: s.title || 'Untitled Story',
+        category: s.category || 'Campus Life',
+        author: s.author?.name || s.user?.name || 'Alumni Member',
+        batch: s.author?.batch_year || s.user?.batch_year ? `Batch ${s.author?.batch_year || s.user?.batch_year}` : 'Alumni',
+        readTime: '3 min read',
+        date: getTimeAgo(s.created_at),
+        summary: s.body ? s.body.replace(/<[^>]*>/g, '').substring(0, 140) + '...' : '',
+        image: (typeof s.thumbnail === 'string' && s.thumbnail.startsWith('http')) ? { uri: s.thumbnail } : null,
+      }));
+      setStories(formatted);
+    } catch (err) {
+      console.warn('Failed to load all stories:', err);
+      setStories([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStories();
+  }, []);
 
   const filteredStories = useMemo(() => {
-    let list = ALL_STORIES_LIST;
+    let list = stories;
 
     if (selectedCategory !== 'All') {
       list = list.filter((item) => item.category === selectedCategory);
@@ -59,7 +118,7 @@ export default function AllStoriesScreen() {
     }
 
     return list;
-  }, [selectedCategory, searchQuery]);
+  }, [stories, selectedCategory, searchQuery]);
 
   const handleReadStory = (item) => {
     router.push({
@@ -72,7 +131,7 @@ export default function AllStoriesScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -100,8 +159,18 @@ export default function AllStoriesScreen() {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchStories();
+            }}
+            colors={['#0B3B82']}
+          />
+        }
       >
-        {/* Public Header Hero Banner */}
+        
         <View style={styles.heroCard}>
           <View style={styles.badgePill}>
             <Ionicons name="sparkles" size={12} color="#C89933" style={{ marginRight: 4 }} />
@@ -113,7 +182,7 @@ export default function AllStoriesScreen() {
           </Text>
         </View>
 
-        {/* Search Bar */}
+        
         <View style={styles.searchBox}>
           <Ionicons name="search" size={18} color="#64748B" style={{ marginRight: 8 }} />
           <TextInput
@@ -130,7 +199,7 @@ export default function AllStoriesScreen() {
           )}
         </View>
 
-        {/* Horizontal Category Filters */}
+        
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -153,7 +222,7 @@ export default function AllStoriesScreen() {
           })}
         </ScrollView>
 
-        {/* Stories Feed Count */}
+        
         <View style={styles.resultsCountRow}>
           <Text style={styles.resultsCountText}>
             Showing <Text style={{ fontWeight: '700', color: '#0B3B82' }}>{filteredStories.length}</Text> Stories
@@ -165,8 +234,15 @@ export default function AllStoriesScreen() {
           )}
         </View>
 
-        {/* Stories List */}
-        {filteredStories.length === 0 ? (
+        
+        {loading && !refreshing ? (
+          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color="#0B3B82" />
+            <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13, fontWeight: '500' }}>
+              Loading inspirational stories...
+            </Text>
+          </View>
+        ) : filteredStories.length === 0 ? (
           <View style={styles.emptyStateContainer}>
             <Ionicons name="book-outline" size={48} color="#CBD5E1" style={{ marginBottom: 10 }} />
             <Text style={styles.emptyTitle}>No Stories Found</Text>
@@ -181,19 +257,23 @@ export default function AllStoriesScreen() {
                 activeOpacity={0.88}
                 onPress={() => handleReadStory(story)}
               >
-                {/* Story Image */}
+                
                 <View style={styles.imageWrapper}>
-                  {story.image && (
+                  {story.image ? (
                     <Image source={story.image} style={styles.storyImage} resizeMode="cover" />
+                  ) : (
+                    <View style={[styles.storyImage, { backgroundColor: '#071D3F', alignItems: 'center', justifyContent: 'center' }]}>
+                      <Ionicons name="book-outline" size={32} color="#C89933" />
+                    </View>
                   )}
                   <View style={styles.imageOverlayBadge}>
                     <Text style={styles.categoryBadgeText}>{story.category}</Text>
                   </View>
                 </View>
 
-                {/* Story Content */}
+                
                 <View style={styles.storyBody}>
-                  {/* Date & Views */}
+                  
                   <View style={styles.metaRow}>
                     <View style={styles.metaItem}>
                       <Ionicons name="calendar-outline" size={13} color="#0B3B82" style={{ marginRight: 4 }} />
@@ -205,17 +285,17 @@ export default function AllStoriesScreen() {
                     </View>
                   </View>
 
-                  {/* Title */}
+                  
                   <Text style={styles.storyTitle} numberOfLines={2}>
                     {story.title}
                   </Text>
 
-                  {/* Summary */}
+                  
                   <Text style={styles.storySummary} numberOfLines={3}>
                     {story.summary}
                   </Text>
 
-                  {/* Author Row & CTA */}
+                  
                   <View style={styles.storyFooter}>
                     <View style={styles.authorWrap}>
                       <View style={styles.authorAvatarCircle}>
@@ -240,7 +320,7 @@ export default function AllStoriesScreen() {
           </View>
         )}
 
-        {/* Bottom CTA: Share Your Story */}
+        
         <View style={styles.shareCtaBox}>
           <View style={styles.shareCtaIconCircle}>
             <Ionicons name="create" size={24} color="#C89933" />

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,28 +9,130 @@ import {
   Linking,
   Dimensions,
   Share,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
-import { EVENTS_PAGE_DATA } from '../constants/eventsData';
+import { eventsApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const formatEventType = (typeVal, priceVal) => {
+  if (typeVal === 2 || typeVal === '2' || String(typeVal).toLowerCase() === 'paid') return 'Paid';
+  if (priceVal && parseFloat(priceVal) > 0) return 'Paid';
+  return 'Free';
+};
+
+const formatEventDate = (dateStr, timeStr) => {
+  if (!dateStr) return 'TBA';
+  try {
+    const normalized = typeof dateStr === 'string' ? dateStr.replace(' ', 'T') : dateStr;
+    const date = new Date(normalized);
+    if (isNaN(date.getTime())) {
+      const parts = String(dateStr).split(/[- :T]/);
+      if (parts.length >= 3) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const year = parts[0];
+        const monthIdx = parseInt(parts[1], 10) - 1;
+        const day = parts[2];
+        const monthName = months[monthIdx] || parts[1];
+        let timeFormatted = '';
+        if (parts.length >= 5 && (parseInt(parts[3], 10) > 0 || parseInt(parts[4], 10) > 0)) {
+          const hour = parseInt(parts[3], 10);
+          const min = parts[4];
+          const ampm = hour >= 12 ? 'PM' : 'AM';
+          const hour12 = hour % 12 || 12;
+          timeFormatted = ` • ${hour12}:${min} ${ampm}`;
+        } else if (timeStr) {
+          timeFormatted = ` • ${timeStr}`;
+        }
+        return `${day} ${monthName} ${year}${timeFormatted}`;
+      }
+      return String(dateStr);
+    }
+
+    const day = date.getDate().toString().padStart(2, '0');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = months[date.getMonth()];
+    const year = date.getFullYear();
+
+    const hours = date.getHours();
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    let timeFormatted = '';
+    if (hours !== 0 || date.getMinutes() !== 0) {
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      const hour12 = hours % 12 || 12;
+      timeFormatted = ` • ${hour12}:${minutes} ${ampm}`;
+    } else if (timeStr) {
+      timeFormatted = ` • ${timeStr}`;
+    }
+
+    return `${day} ${month} ${year}${timeFormatted}`;
+  } catch {
+    return String(dateStr || 'TBA');
+  }
+};
 
 export default function EventDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
-  // Find event by ID, default to event-2 (Career Journey of Alumni)
-  const eventId = params.id || 'event-2';
-  const event =
-    EVENTS_PAGE_DATA.pastEvents.find((e) => e.id === eventId) ||
-    EVENTS_PAGE_DATA.pastEvents[1]; // fallback to Career Journey
+  const [event, setEvent] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDetail = async () => {
+      try {
+        if (params.id) {
+          const res = await eventsApi.getEventDetail(params.id);
+          const data = res?.data || res;
+          if (data && data.title) {
+            const rawDate = data.date ? String(data.date).replace(' ', 'T') : null;
+            const dateObj = rawDate ? new Date(rawDate) : new Date();
+            const validDate = !isNaN(dateObj.getTime()) ? dateObj : new Date();
+            const resolvedType = formatEventType(data.type, data.price);
+            const bannerUrl = (typeof data.event_banner === 'string' && data.event_banner.startsWith('http'))
+              ? data.event_banner
+              : (typeof data.thumbnail === 'string' && data.thumbnail.startsWith('http'))
+              ? data.thumbnail
+              : null;
+            setEvent({
+              id: data.id,
+              title: data.title,
+              category: data.category?.name || data.category || 'University Event',
+              location: data.location || 'Campus / Virtual',
+              formattedDate: formatEventDate(data.date, data.time),
+              fullDate: formatEventDate(data.date, data.time),
+              time: data.time || '10:00 AM - 04:00 PM',
+              day: String(validDate.getDate()).padStart(2, '0'),
+              month: validDate.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+              year: String(validDate.getFullYear()),
+              seatsLeft: data.number_of_ticket_left ?? 100,
+              type: resolvedType,
+              price: resolvedType === 'Paid' && data.price ? `₹${data.price}` : 'Free Entry',
+              image: bannerUrl ? { uri: bannerUrl } : require('../../assets/icon.png'),
+              description: data.description ? data.description.replace(/<[^>]*>/g, '') : '',
+              coordinator: data.author?.name || 'Office of Alumni Relations',
+              url: `https://alumni.nccfdemo.com/events/${data.slug || data.id}`,
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load event detail from API:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDetail();
+  }, [params.id]);
 
   const handleShare = async () => {
+    if (!event) return;
     try {
       await Share.share({
         message: `${event.title} - VCSG UUHF Alumni Event on ${event.formattedDate} at ${event.location}. Check it out: ${event.url}`,
@@ -43,14 +145,53 @@ export default function EventDetailScreen() {
   };
 
   const handleOpenWeb = () => {
-    if (event.url) {
+    if (event?.url) {
       Linking.openURL(event.url);
     }
   };
 
+  if (loading) {
+    return (
+      <View style={[styles.screen, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#0B3B82" />
+        <Text style={{ marginTop: 14, color: '#64748B', fontSize: 14, fontWeight: '500' }}>
+          Loading event details...
+        </Text>
+      </View>
+    );
+  }
+
+  if (!event) {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.topNav, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
+          <TouchableOpacity style={styles.navBtn} onPress={() => router.back()} activeOpacity={0.8}>
+            <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>Event Details</Text>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <Ionicons name="alert-circle-outline" size={54} color="#94A3B8" />
+          <Text style={{ fontSize: 18, fontWeight: '700', color: '#1E293B', marginTop: 12 }}>
+            Event Not Found
+          </Text>
+          <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+            The requested event could not be found or has been removed from the portal.
+          </Text>
+          <TouchableOpacity
+            style={{ marginTop: 20, backgroundColor: '#0B3B82', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 8 }}
+            onPress={() => router.back()}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
-      {/* Top App Header with Back & Share */}
+      
       <View style={[styles.topNav, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
         <TouchableOpacity
           style={styles.navBtn}
@@ -79,9 +220,7 @@ export default function EventDetailScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ========================================================
-            1. CINEMATIC EVENT SPOTLIGHT HERO (Matching Web Portal)
-           ======================================================== */}
+        
         <View style={styles.heroWrap}>
           <LinearGradient
             colors={['#071D3F', '#0B3B82', '#1558B0']}
@@ -91,7 +230,7 @@ export default function EventDetailScreen() {
           />
 
           <View style={styles.heroInner}>
-            {/* Meta chips row: Date | Time | Location */}
+            
             <View style={styles.metaChipsRow}>
               <View style={styles.metaChip}>
                 <Ionicons name="calendar-outline" size={12} color="#FFFFFF" style={{ marginRight: 5 }} />
@@ -109,10 +248,10 @@ export default function EventDetailScreen() {
               </View>
             </View>
 
-            {/* Event Title */}
+            
             <Text style={styles.heroTitle}>{event.title}</Text>
 
-            {/* Coordinator Pill */}
+            
             <View style={styles.organizerPill}>
               <View style={styles.organizerIconCircle}>
                 <Ionicons name="person" size={12} color="#0B3B82" />
@@ -123,22 +262,7 @@ export default function EventDetailScreen() {
               </Text>
             </View>
 
-            {/* Breadcrumb Row */}
-            <View style={styles.breadcrumbRow}>
-              <TouchableOpacity onPress={() => router.navigate('/(tabs)')}>
-                <Ionicons name="home" size={12} color="#94A3B8" />
-              </TouchableOpacity>
-              <Text style={styles.breadcrumbSlash}>/</Text>
-              <TouchableOpacity onPress={() => router.navigate('/(tabs)/events')}>
-                <Text style={styles.breadcrumbText}>Events</Text>
-              </TouchableOpacity>
-              <Text style={styles.breadcrumbSlash}>/</Text>
-              <Text style={styles.breadcrumbActive} numberOfLines={1}>
-                {event.title}
-              </Text>
-            </View>
-
-            {/* Floating Visual Hero Graphic */}
+            
             <View style={styles.heroFloatingGraphic}>
               <Image source={event.image} style={styles.heroGraphicImg} resizeMode="cover" />
             </View>
@@ -147,16 +271,14 @@ export default function EventDetailScreen() {
           <View style={styles.heroBottomArch} />
         </View>
 
-        {/* ========================================================
-            2. MAIN CONTENT BODY (About This Event + Event Info)
-           ======================================================== */}
+        
         <View style={styles.mainContent}>
-          {/* A. Feature Banner Image Card */}
+          
           <View style={styles.featureBannerCard}>
             <Image source={event.image} style={styles.featureBannerImg} resizeMode="contain" />
           </View>
 
-          {/* B. About This Event Card */}
+          
           <View style={styles.infoCard}>
             <View style={styles.cardHeaderRow}>
               <Ionicons name="document-text-outline" size={18} color="#0B3B82" style={{ marginRight: 8 }} />
@@ -168,7 +290,7 @@ export default function EventDetailScreen() {
             </View>
           </View>
 
-          {/* C. Quick Event Information Card (Sidebar Component) */}
+          
           <View style={styles.infoCard}>
             <View style={styles.cardHeaderRow}>
               <Ionicons name="information-circle-outline" size={19} color="#0B3B82" style={{ marginRight: 8 }} />
@@ -176,7 +298,7 @@ export default function EventDetailScreen() {
             </View>
 
             <View style={styles.infoList}>
-              {/* Date */}
+              
               <View style={styles.infoItemRow}>
                 <View style={[styles.infoIconWrap, { backgroundColor: '#EBF3FD' }]}>
                   <Ionicons name="calendar-sharp" size={16} color="#0B3B82" />
@@ -187,7 +309,7 @@ export default function EventDetailScreen() {
                 </View>
               </View>
 
-              {/* Time */}
+              
               <View style={styles.infoItemRow}>
                 <View style={[styles.infoIconWrap, { backgroundColor: '#EBF3FD' }]}>
                   <Ionicons name="time" size={16} color="#0B3B82" />
@@ -198,7 +320,7 @@ export default function EventDetailScreen() {
                 </View>
               </View>
 
-              {/* Location */}
+              
               <View style={styles.infoItemRow}>
                 <View style={[styles.infoIconWrap, { backgroundColor: '#FEE2E2' }]}>
                   <Ionicons name="location" size={16} color="#DC2626" />
@@ -209,7 +331,7 @@ export default function EventDetailScreen() {
                 </View>
               </View>
 
-              {/* Coordinator */}
+              
               <View style={styles.infoItemRow}>
                 <View style={[styles.infoIconWrap, { backgroundColor: '#DCFCE7' }]}>
                   <Ionicons name="person" size={16} color="#15803D" />
@@ -221,7 +343,7 @@ export default function EventDetailScreen() {
               </View>
             </View>
 
-            {/* Explore More Events Button */}
+            
             <TouchableOpacity
               style={styles.exploreMoreBtn}
               activeOpacity={0.88}
@@ -232,7 +354,7 @@ export default function EventDetailScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* D. Return Navigation Action Row */}
+          
           <View style={styles.bottomNavRow}>
             <TouchableOpacity
               style={styles.backBtnOutline}
@@ -301,7 +423,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
-  /* HERO */
+  
   heroWrap: {
     position: 'relative',
     paddingHorizontal: SPACING.lg,

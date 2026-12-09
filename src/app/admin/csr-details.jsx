@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,11 +11,13 @@ import {
   StatusBar,
   Dimensions,
   Image,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CSR_DETAILS_CONFIG } from '../../constants/csrData';
+import { adminDashboardApi } from '../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -28,67 +30,122 @@ export default function AdminCSRDetailsScreen() {
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  // Form states initialized from CSRDetails model data
-  const [title, setTitle] = useState(CSR_DETAILS_CONFIG.title);
-  const [description, setDescription] = useState(CSR_DETAILS_CONFIG.description);
-  const [projectTitle, setProjectTitle] = useState(CSR_DETAILS_CONFIG.project);
-  const [projectDesc, setProjectDesc] = useState(CSR_DETAILS_CONFIG.projectDescription);
-  const [fundingTitle, setFundingTitle] = useState(CSR_DETAILS_CONFIG.csrFunding);
-  const [fundingDesc, setFundingDesc] = useState(CSR_DETAILS_CONFIG.csrFundingDescription);
-  const [title2, setTitle2] = useState(CSR_DETAILS_CONFIG.title2);
-
-  // By Cheque/DD details
-  const [chequeTitle, setChequeTitle] = useState(CSR_DETAILS_CONFIG.byChequeDd);
-  const [chequeDesc, setChequeDesc] = useState(CSR_DETAILS_CONFIG.byChequeDdDescription);
-  const [chequeMobile, setChequeMobile] = useState(CSR_DETAILS_CONFIG.byChequeDdMobile);
-  const [chequeEmail, setChequeEmail] = useState(CSR_DETAILS_CONFIG.byChequeDdEmail);
-
-  // By Bank Transfer details
-  const [bankTitle, setBankTitle] = useState(CSR_DETAILS_CONFIG.byBankTransfer);
-  const [bankDesc, setBankDesc] = useState(CSR_DETAILS_CONFIG.byBankTransferDescription);
-  const [bankMobile, setBankMobile] = useState(CSR_DETAILS_CONFIG.byBankTransferMobile);
-  const [bankEmail, setBankEmail] = useState(CSR_DETAILS_CONFIG.byBankTransferEmail);
-
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const handleSave = () => {
+  // Form states initialized blank (live API only)
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [projectTitle, setProjectTitle] = useState('');
+  const [projectDesc, setProjectDesc] = useState('');
+  const [fundingTitle, setFundingTitle] = useState('');
+  const [fundingDesc, setFundingDesc] = useState('');
+  const [title2, setTitle2] = useState('');
+
+  // By Cheque/DD details
+  const [chequeTitle, setChequeTitle] = useState('');
+  const [chequeDesc, setChequeDesc] = useState('');
+  const [chequeMobile, setChequeMobile] = useState('');
+  const [chequeEmail, setChequeEmail] = useState('');
+
+  // By Bank Transfer details
+  const [bankTitle, setBankTitle] = useState('');
+  const [bankDesc, setBankDesc] = useState('');
+  const [bankMobile, setBankMobile] = useState('');
+  const [bankEmail, setBankEmail] = useState('');
+
+  const loadDetails = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await adminDashboardApi.getCSRDetails();
+      if (res && res.data) {
+        const d = res.data;
+        setTitle(d.title || '');
+        setDescription(d.description || '');
+        setProjectTitle(d.project || '');
+        setProjectDesc(d.project_description || '');
+        setFundingTitle(d.csr_funding || '');
+        setFundingDesc(d.csr_funding_description || '');
+        setTitle2(d.title2 || '');
+
+        setChequeTitle(d.by_cheque_dd || '');
+        setChequeDesc(d.by_cheque_dd_description || '');
+        setChequeMobile(d.by_cheque_dd_mobile || '');
+        setChequeEmail(d.by_cheque_dd_email || '');
+
+        setBankTitle(d.by_bank_transfer || '');
+        setBankDesc(d.by_bank_transfer_description || '');
+        setBankMobile(d.by_bank_transfer_mobile || '');
+        setBankEmail(d.by_bank_transfer_email || '');
+      }
+    } catch (err) {
+      console.warn('[AdminCSRDetails] Fetch error:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDetails();
+  }, [loadDetails]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadDetails();
+  }, [loadDetails]);
+
+  const handleSave = async () => {
     if (!title.trim()) {
       Alert.alert('Validation Error', 'CSR Main Title cannot be empty.');
       return;
     }
 
-    setSaving(true);
-    setTimeout(() => {
+    try {
+      setSaving(true);
+      const payload = {
+        title: title.trim(),
+        description: description.trim(),
+        project: projectTitle.trim(),
+        project_description: projectDesc.trim(),
+        csr_funding: fundingTitle.trim(),
+        csr_funding_description: fundingDesc.trim(),
+        title2: title2.trim(),
+        by_cheque_dd: chequeTitle.trim(),
+        by_cheque_dd_description: chequeDesc.trim(),
+        by_cheque_dd_mobile: chequeMobile.trim(),
+        by_cheque_dd_email: chequeEmail.trim(),
+        by_bank_transfer: bankTitle.trim(),
+        by_bank_transfer_description: bankDesc.trim(),
+        by_bank_transfer_mobile: bankMobile.trim(),
+        by_bank_transfer_email: bankEmail.trim(),
+      };
+
+      const res = await adminDashboardApi.updateCSRDetails(payload);
+      if (res && res.success !== false) {
+        Alert.alert(
+          'Changes Saved Successfully',
+          'CSR Institutional details, project descriptions, and financial transfer directives have been updated in the database.'
+        );
+        loadDetails();
+      } else {
+        Alert.alert('Error', res?.message || 'Failed to save changes.');
+      }
+    } catch (err) {
+      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to save.');
+    } finally {
       setSaving(false);
-      Alert.alert(
-        'Changes Saved Successfully',
-        'CSR Institutional details, project descriptions, and financial transfer directives have been updated in the database.'
-      );
-    }, 600);
+    }
   };
 
   const handleReset = () => {
-    Alert.alert('Reset Changes', 'Revert all fields to university gazette defaults?', [
+    Alert.alert('Reload Defaults', 'Reload saved CSR details from the database?', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Reset',
+        text: 'Reload',
         onPress: () => {
-          setTitle(CSR_DETAILS_CONFIG.title);
-          setDescription(CSR_DETAILS_CONFIG.description);
-          setProjectTitle(CSR_DETAILS_CONFIG.project);
-          setProjectDesc(CSR_DETAILS_CONFIG.projectDescription);
-          setFundingTitle(CSR_DETAILS_CONFIG.csrFunding);
-          setFundingDesc(CSR_DETAILS_CONFIG.csrFundingDescription);
-          setTitle2(CSR_DETAILS_CONFIG.title2);
-          setChequeTitle(CSR_DETAILS_CONFIG.byChequeDd);
-          setChequeDesc(CSR_DETAILS_CONFIG.byChequeDdDescription);
-          setChequeMobile(CSR_DETAILS_CONFIG.byChequeDdMobile);
-          setChequeEmail(CSR_DETAILS_CONFIG.byChequeDdEmail);
-          setBankTitle(CSR_DETAILS_CONFIG.byBankTransfer);
-          setBankDesc(CSR_DETAILS_CONFIG.byBankTransferDescription);
-          setBankMobile(CSR_DETAILS_CONFIG.byBankTransferMobile);
-          setBankEmail(CSR_DETAILS_CONFIG.byBankTransferEmail);
-          Alert.alert('Defaults Restored', 'Form fields have been reset.');
+          loadDetails();
         },
       },
     ]);
@@ -98,12 +155,18 @@ export default function AdminCSRDetailsScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent={false} />
 
-      {/* Top Academic Header */}
+      
       <View style={[styles.topHeader, { paddingTop: topInset + 6 }]}>
         <View style={styles.topHeaderContent}>
           <TouchableOpacity
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/admin');
+              }
+            }}
             activeOpacity={0.8}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
@@ -115,10 +178,14 @@ export default function AdminCSRDetailsScreen() {
             <Text style={styles.headerPageTitle}>CSR Configuration</Text>
           </View>
 
-          <View style={styles.adminBadge}>
+          <TouchableOpacity
+            style={styles.adminBadge}
+            onPress={() => router.replace('/admin')}
+            activeOpacity={0.7}
+          >
             <Ionicons name="shield-checkmark" size={13} color="#C89933" />
             <Text style={styles.adminBadgeText}>ADMIN</Text>
-          </View>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -126,23 +193,16 @@ export default function AdminCSRDetailsScreen() {
         style={styles.scrollBody}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0B3B82']} />
+        }
       >
-        {/* Breadcrumb & Web Subtitle Banner */}
+        
         <View style={styles.subHeaderBanner}>
-          <View style={styles.breadcrumbRow}>
-            <Ionicons name="home-outline" size={13} color="#64748B" />
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbMuted}>Dashboard</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbMuted}>CSR</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbActive}>CSR Details</Text>
-          </View>
           <Text style={styles.pageTitle}>CSR Details</Text>
-          <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/admin/csr_details/index</Text>
         </View>
 
-        {/* SECTION 1: MAIN CSR OVERVIEW */}
+        
         <View style={styles.formCard}>
           <View style={styles.cardHeader}>
             <Ionicons name="ribbon-outline" size={18} color="#0B3B82" />
@@ -178,7 +238,7 @@ export default function AdminCSRDetailsScreen() {
           </View>
         </View>
 
-        {/* SECTION 2: PROJECTS & FUNDING */}
+        
         <View style={styles.formCard}>
           <View style={styles.cardHeader}>
             <Ionicons name="briefcase-outline" size={18} color="#0B3B82" />
@@ -234,7 +294,7 @@ export default function AdminCSRDetailsScreen() {
           </View>
         </View>
 
-        {/* SECTION 3: CONTRIBUTION PATHWAYS (CHEQUE & BANK TRANSFER) */}
+        
         <View style={styles.formCard}>
           <View style={styles.cardHeader}>
             <Ionicons name="wallet-outline" size={18} color="#0B3B82" />
@@ -252,7 +312,7 @@ export default function AdminCSRDetailsScreen() {
             />
           </View>
 
-          {/* Sub-block A: By Cheque / DD */}
+          
           <View style={styles.subModeBox}>
             <View style={styles.subModeHeader}>
               <Ionicons name="document-text-outline" size={16} color="#0B3B82" />
@@ -301,7 +361,7 @@ export default function AdminCSRDetailsScreen() {
             </View>
           </View>
 
-          {/* Sub-block B: By Bank Transfer */}
+          
           <View style={styles.subModeBox}>
             <View style={styles.subModeHeader}>
               <Ionicons name="card-outline" size={16} color="#059669" />
@@ -351,7 +411,7 @@ export default function AdminCSRDetailsScreen() {
               </View>
             </View>
           </View>
-          {/* SECTION 4: HERO BANNER IMAGE (1:1 with Screenshots 1 & 2) */}
+          
           <View style={styles.bannerImageSection}>
             <View style={styles.subModeHeader}>
               <Ionicons name="image-outline" size={16} color="#0B3B82" />
@@ -371,7 +431,7 @@ export default function AdminCSRDetailsScreen() {
           </View>
         </View>
 
-        {/* BOTTOM ACTION BUTTONS: Update Button in Lime Green (Screenshots 1 & 2) */}
+        
         <View style={styles.bottomActionsRow}>
           <TouchableOpacity
             style={styles.resetBtn}
@@ -464,35 +524,10 @@ const styles = StyleSheet.create({
   subHeaderBanner: {
     marginBottom: 16,
   },
-  breadcrumbRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-    flexWrap: 'wrap',
-  },
-  breadcrumbSlash: {
-    marginHorizontal: 6,
-    color: '#94A3B8',
-    fontSize: 12,
-  },
-  breadcrumbMuted: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  breadcrumbActive: {
-    fontSize: 12,
-    color: '#0B3B82',
-    fontWeight: '600',
-  },
   pageTitle: {
     fontSize: 24,
     fontWeight: '800',
     color: '#071D3F',
-  },
-  pageSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
   },
   formCard: {
     backgroundColor: '#FFFFFF',
@@ -631,13 +666,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   updateSubmitBtn: {
-    backgroundColor: '#A3E635', // Lime/Green matching Screenshot 1 & 2
+    backgroundColor: '#0B3B82', // Standard Academic Blue Theme
     paddingHorizontal: 32,
     paddingVertical: 13,
     borderRadius: 8,
-    shadowColor: '#84CC16',
+    shadowColor: '#071D3F',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 2,
     alignItems: 'center',
@@ -646,6 +681,6 @@ const styles = StyleSheet.create({
   updateSubmitBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#071D3F',
+    color: '#FFFFFF',
   },
 });

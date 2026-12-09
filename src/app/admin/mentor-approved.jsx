@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { INITIAL_APPROVED_MENTORS } from '../../constants/mentorData';
+import { adminDashboardApi } from '../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -28,7 +28,7 @@ export default function AdminMentorApprovedScreen() {
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [mentors, setMentors] = useState(INITIAL_APPROVED_MENTORS);
+  const [mentors, setMentors] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(25);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
@@ -36,7 +36,30 @@ export default function AdminMentorApprovedScreen() {
   const [selectedMentor, setSelectedMentor] = useState(null);
   const [detailsModalVisible, setDetailsModalVisible] = useState(false);
 
-  // Search filter
+  // Fetch live approved mentors from backend
+  useEffect(() => {
+    adminDashboardApi.getMentorRequests(1).then((res) => {
+      if (res?.success && Array.isArray(res.data)) {
+        const mapped = res.data.map((item, idx) => ({
+          id: String(item.id || `mentor-app-${idx}`),
+          createdById: item.user?.id || item.created_by || 18024,
+          createdBy: item.user?.name || item.name || 'Alumni Member',
+          areasOfMentoring: item.areas_of_mentoring || item.area_of_mentoring || 'Career Guidance',
+          anyOther: item.any_other || '',
+          menteeLevel: item.mentee_level || item.level || 'Undergraduate Students',
+          availability: item.availability || 'N/A',
+          modeOfCommunication: item.mode_of_communication || 'Online',
+          additionalInformation: item.additional_information || '',
+          status: 'Approved',
+          reason: item.reason || '',
+        }));
+        setMentors(mapped);
+      } else {
+        setMentors([]);
+      }
+    });
+  }, []);
+
   const filteredList = useMemo(() => {
     if (!searchQuery.trim()) return mentors;
     const q = searchQuery.toLowerCase().trim();
@@ -59,12 +82,18 @@ export default function AdminMentorApprovedScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent={false} />
 
-      {/* Top Academic Header */}
+      
       <View style={[styles.topHeader, { paddingTop: topInset + 6 }]}>
         <View style={styles.topHeaderContent}>
           <TouchableOpacity
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/admin');
+              }
+            }}
             activeOpacity={0.8}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
@@ -76,10 +105,14 @@ export default function AdminMentorApprovedScreen() {
             <Text style={styles.headerPageTitle}>Be a Mentor (Approved)</Text>
           </View>
 
-          <View style={styles.adminBadge}>
-            <Ionicons name="shield-checkmark" size={13} color="#C89933" />
-            <Text style={styles.adminBadgeText}>ADMIN</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.portalNavBtn}
+            onPress={() => router.replace('/admin')}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="home-outline" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+            <Text style={styles.portalNavBtnText}>Portal</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -88,26 +121,24 @@ export default function AdminMentorApprovedScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Breadcrumb & Web Subtitle (Screenshot 4) */}
+        
         <View style={styles.subHeaderBanner}>
-          <View style={styles.breadcrumbRow}>
-            <Ionicons name="home-outline" size={13} color="#64748B" />
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbMuted}>Dashboard</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbMuted}>Be a Mentor</Text>
-            <Text style={styles.breadcrumbSlash}>/</Text>
-            <Text style={styles.breadcrumbActive}>Approved</Text>
-          </View>
           <Text style={styles.pageTitle}>Be a Mentor (Approved)</Text>
-          <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/alumni/be_mentor/Approved</Text>
+          <TouchableOpacity
+            style={styles.addNewMentorBtn}
+            onPress={() => router.replace('/admin/mentor-pending')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="add" size={18} color="#FFFFFF" />
+            <Text style={styles.addNewMentorBtnText}>Add New</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Top 3 Sub-Pages Tabs: Pending | Approved | Rejected */}
+        
         <View style={styles.tabsRow}>
           <TouchableOpacity
             style={styles.tabBtn}
-            onPress={() => router.push('/admin/mentor-pending')}
+            onPress={() => router.replace('/admin/mentor-pending')}
             activeOpacity={0.8}
           >
             <Ionicons name="time-outline" size={14} color="#64748B" />
@@ -126,7 +157,7 @@ export default function AdminMentorApprovedScreen() {
 
           <TouchableOpacity
             style={styles.tabBtn}
-            onPress={() => router.push('/admin/mentor-rejected')}
+            onPress={() => router.replace('/admin/mentor-rejected')}
             activeOpacity={0.8}
           >
             <Ionicons name="close-circle-outline" size={14} color="#64748B" />
@@ -134,11 +165,11 @@ export default function AdminMentorApprovedScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Main Card Container */}
+        
         <View style={styles.tableCardContainer}>
-          {/* Controls Bar: Search + Show Entries + View Toggle */}
+          
           <View style={styles.controlsBar}>
-            {/* Search Input matching Screenshot 4 */}
+            
             <View style={styles.searchBox}>
               <Ionicons name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
               <TextInput
@@ -155,7 +186,7 @@ export default function AdminMentorApprovedScreen() {
               )}
             </View>
 
-            {/* Entries Dropdown & View Mode Switcher */}
+            
             <View style={styles.rightControlsRow}>
               <View style={styles.entriesPickerWrap}>
                 <Text style={styles.entriesLabel}>Show</Text>
@@ -170,7 +201,7 @@ export default function AdminMentorApprovedScreen() {
                 <Text style={styles.entriesLabel}>entries</Text>
               </View>
 
-              {/* View Toggle */}
+              
               <View style={styles.viewToggleWrap}>
                 <TouchableOpacity
                   style={[styles.toggleBtn, viewMode === 'cards' && styles.toggleBtnActive]}
@@ -198,7 +229,7 @@ export default function AdminMentorApprovedScreen() {
             </View>
           </View>
 
-          {/* Entries dropdown menu */}
+          
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
@@ -224,7 +255,7 @@ export default function AdminMentorApprovedScreen() {
             </View>
           )}
 
-          {/* Results Counter */}
+          
           <View style={styles.resultsHeaderRow}>
             <Text style={styles.resultsCountText}>
               Showing 1 to {Math.min(filteredList.length, entriesPerPage)} of {filteredList.length} entries
@@ -236,11 +267,11 @@ export default function AdminMentorApprovedScreen() {
             )}
           </View>
 
-          {/* VIEW MODE A: TABLE VIEW (Horizontal Scroll 1:1 with Screenshot 4) */}
+          
           {viewMode === 'table' ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={true} style={styles.tableScrollHorizontal}>
               <View style={styles.tableContainer}>
-                {/* Table Header Row matching Screenshot 4 */}
+                
                 <View style={styles.tableHeaderRow}>
                   <Text style={[styles.thCell, { width: 140 }]}>Created By</Text>
                   <Text style={[styles.thCell, { width: 140 }]}>Areas of Mentoring</Text>
@@ -252,13 +283,13 @@ export default function AdminMentorApprovedScreen() {
                   <Text style={[styles.thCell, { width: 110, textAlign: 'center' }]}>Status</Text>
                 </View>
 
-                {/* Table Body */}
+                
                 {filteredList.slice(0, entriesPerPage).map((item, index) => (
                   <View
                     key={item.id}
                     style={[styles.tableDataRow, index % 2 === 1 && styles.tableDataRowAlt]}
                   >
-                    {/* Created By (Blue Link) */}
+                    
                     <TouchableOpacity
                       style={[styles.tdCellWrap, { width: 140 }]}
                       onPress={() => handleOpenDetails(item)}
@@ -268,47 +299,47 @@ export default function AdminMentorApprovedScreen() {
                       </Text>
                     </TouchableOpacity>
 
-                    {/* Areas of Mentoring */}
+                    
                     <View style={[styles.tdCellWrap, { width: 140 }]}>
                       <Text style={styles.tdText} numberOfLines={1}>
                         {item.areasOfMentoring}
                       </Text>
                     </View>
 
-                    {/* Any Other */}
+                    
                     <View style={[styles.tdCellWrap, { width: 100 }]}>
                       <Text style={styles.tdTextMuted}>{item.anyOther || '-'}</Text>
                     </View>
 
-                    {/* Mentee Level */}
+                    
                     <View style={[styles.tdCellWrap, { width: 220 }]}>
                       <Text style={styles.tdText} numberOfLines={2}>
                         {item.menteeLevel}
                       </Text>
                     </View>
 
-                    {/* Availability */}
+                    
                     <View style={[styles.tdCellWrap, { width: 140 }]}>
                       <Text style={styles.tdText} numberOfLines={1}>
                         {item.availability}
                       </Text>
                     </View>
 
-                    {/* Mode of Communication */}
+                    
                     <View style={[styles.tdCellWrap, { width: 150 }]}>
                       <Text style={styles.tdText} numberOfLines={1}>
                         {item.modeOfCommunication}
                       </Text>
                     </View>
 
-                    {/* Additional Information */}
+                    
                     <View style={[styles.tdCellWrap, { width: 180 }]}>
                       <Text style={styles.tdText} numberOfLines={2}>
                         {item.additionalInformation || '-'}
                       </Text>
                     </View>
 
-                    {/* Status Column (Green Approved Badge Screenshot 4) */}
+                    
                     <View style={[styles.tdCellWrap, { width: 110, alignItems: 'center' }]}>
                       <View style={styles.approvedBadge}>
                         <Text style={styles.approvedBadgeText}>Approved</Text>
@@ -323,7 +354,7 @@ export default function AdminMentorApprovedScreen() {
             <View style={styles.cardsListContainer}>
               {filteredList.slice(0, entriesPerPage).map((item) => (
                 <View key={item.id} style={styles.mentorCard}>
-                  {/* Card Header: Mentor Name + Status */}
+                  
                   <View style={styles.cardHeaderRow}>
                     <View style={styles.avatarInitialBox}>
                       <Text style={styles.avatarInitialText}>
@@ -344,13 +375,13 @@ export default function AdminMentorApprovedScreen() {
                     </View>
                   </View>
 
-                  {/* Mentee Target Box */}
+                  
                   <View style={styles.menteeTargetBox}>
                     <Text style={styles.targetLabel}>PREFERRED MENTEE LEVEL:</Text>
                     <Text style={styles.targetVal}>{item.menteeLevel}</Text>
                   </View>
 
-                  {/* Availability & Mode */}
+                  
                   <View style={styles.cardMetaGrid}>
                     <View style={styles.metaCol}>
                       <View style={styles.metaIconRow}>
@@ -369,7 +400,7 @@ export default function AdminMentorApprovedScreen() {
                     </View>
                   </View>
 
-                  {/* Additional Information */}
+                  
                   {item.additionalInformation ? (
                     <View style={styles.cardInfoBox}>
                       <Text style={styles.infoLabel}>NOTES:</Text>
@@ -377,7 +408,7 @@ export default function AdminMentorApprovedScreen() {
                     </View>
                   ) : null}
 
-                  {/* Action */}
+                  
                   <TouchableOpacity
                     style={styles.cardViewBtn}
                     onPress={() => handleOpenDetails(item)}
@@ -391,7 +422,7 @@ export default function AdminMentorApprovedScreen() {
             </View>
           )}
 
-          {/* Footer Pagination match with Screenshot 4 */}
+          
           <View style={styles.paginationFooter}>
             <Text style={styles.paginationInfo}>
               Showing 1 to {Math.min(filteredList.length, entriesPerPage)} of {filteredList.length} entries
@@ -413,7 +444,7 @@ export default function AdminMentorApprovedScreen() {
         <View style={{ height: 40 }} />
       </ScrollView>
 
-      {/* MENTOR DETAILS MODAL */}
+      
       <Modal
         visible={detailsModalVisible}
         transparent={true}
@@ -545,6 +576,19 @@ const styles = StyleSheet.create({
     color: '#C89933',
     letterSpacing: 0.5,
   },
+  portalNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  portalNavBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   scrollBody: {
     flex: 1,
   },
@@ -552,39 +596,35 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   subHeaderBanner: {
-    marginBottom: 14,
-  },
-  breadcrumbRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
-    flexWrap: 'wrap',
-  },
-  breadcrumbSlash: {
-    marginHorizontal: 6,
-    color: '#94A3B8',
-    fontSize: 12,
-  },
-  breadcrumbMuted: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  breadcrumbActive: {
-    fontSize: 12,
-    color: '#0B3B82',
-    fontWeight: '600',
+    justifyContent: 'space-between',
+    marginBottom: 16,
   },
   pageTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800',
     color: '#071D3F',
   },
-  pageSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
+  addNewMentorBtn: {
+    backgroundColor: '#0B3B82',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 8,
+    gap: 6,
+    elevation: 2,
+    shadowColor: '#071D3F',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
   },
-  // Sub-pages Tabs Row
+  addNewMentorBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13.5,
+  },
   tabsRow: {
     flexDirection: 'row',
     backgroundColor: '#E2E8F0',

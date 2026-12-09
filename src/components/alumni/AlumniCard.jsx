@@ -24,7 +24,7 @@ export default function AlumniCard({ alumnus }) {
       activeOpacity={0.9}
       onPress={handleViewProfile}
     >
-      {/* Top Image Box */}
+      
       <View style={styles.imageBox}>
         {alumnus.image ? (
           <Image source={alumnus.image} style={styles.alumnusPhoto} resizeMode="cover" />
@@ -37,7 +37,7 @@ export default function AlumniCard({ alumnus }) {
           </View>
         )}
 
-        {/* Top-Right Honoree Badge for Awards */}
+        
         {alumnus.isHonoree && (
           <View style={styles.honoreeBadge}>
             <Ionicons name="ribbon" size={11} color="#854D0E" />
@@ -45,16 +45,16 @@ export default function AlumniCard({ alumnus }) {
           </View>
         )}
 
-        {/* Batch Badge at Bottom-Left of Photo */}
+        
         <View style={styles.batchBadge}>
           <Ionicons name="calendar" size={11} color="#F59E0B" />
           <Text style={styles.batchText}>{alumnus.batch}</Text>
         </View>
       </View>
 
-      {/* Bottom Content Area */}
+      
       <View style={styles.contentArea}>
-        {/* Category Pill Tag (if available) */}
+        
         {alumnus.tag ? (
           <View style={styles.tagPill}>
             {alumnus.tagIcon ? (
@@ -66,15 +66,15 @@ export default function AlumniCard({ alumnus }) {
           </View>
         ) : null}
 
-        {/* Alumnus Name */}
+        
         <Text style={styles.nameText}>{alumnus.name}</Text>
 
-        {/* Professional Description (if available) */}
+        
         {alumnus.description ? (
           <Text style={styles.descText}>{alumnus.description}</Text>
         ) : null}
 
-        {/* Official Citation Action Link */}
+        
         {alumnus.citationUrl ? (
           <TouchableOpacity
             style={styles.citationRow}

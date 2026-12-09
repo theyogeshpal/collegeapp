@@ -35,14 +35,12 @@ export default function CommunityScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
-  // Active sub-page among the 6 sub-pages
   // Default: 'get-membership'
   const initialPage = params?.page || 'get-membership';
   const [activePageId, setActivePageId] = useState(initialPage);
   const { isLoggedIn, user } = useAuth();
   const [batchSearchQuery, setBatchSearchQuery] = useState('');
 
-  // Council body filter for management pages (defaults to 'life-member' to match web screenshot)
   const [selectedCouncilBody, setSelectedCouncilBody] = useState('life-member');
 
   // Find active subpage object
@@ -63,7 +61,6 @@ export default function CommunityScreen() {
           return;
         }
       } catch (e) {
-        // Fallback to alert
       }
     }
     Alert.alert(group.name, `Connecting to official ${group.name} (${group.membersCount}).`);
@@ -94,7 +91,7 @@ export default function CommunityScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* 1. TOP NAVBAR HEADER */}
+      
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -122,7 +119,7 @@ export default function CommunityScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* 2. THE 6 SUB-PAGES HORIZONTAL TAB SELECTOR */}
+      
       <View style={styles.subPagesBar}>
         <ScrollView
           horizontal
@@ -169,33 +166,24 @@ export default function CommunityScreen() {
         </ScrollView>
       </View>
 
-      {/* 3. SCROLLABLE CONTENT FOR THE SELECTED SUB-PAGE */}
+      
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ================================================================
-            SUB-PAGE 1: GET MEMBERSHIP (1:1 Web Portal Screenshot Match)
-            ================================================================ */}
+        
         {activePageId === 'get-membership' && (
           <>
-            {/* HERO BANNER */}
+            
             <LinearGradient
               colors={['#071D3F', '#0B3B82', '#1558B0']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.heroSection}
             >
-              {/* Breadcrumb & Pill */}
+              
               <View style={styles.heroTopMeta}>
-                <View style={styles.breadcrumbRow}>
-                  <Ionicons name="home" size={11} color="rgba(255, 255, 255, 0.75)" />
-                  <Text style={styles.breadcrumbText}>
-                    {MEMBERSHIP_PAGE_DATA.hero.breadcrumb}
-                  </Text>
-                </View>
-
                 <View style={styles.heroBadgePill}>
                   <Ionicons name="ribbon" size={11} color="#F7D58B" style={{ marginRight: 4 }} />
                   <Text style={styles.heroBadgePillText}>
@@ -204,7 +192,7 @@ export default function CommunityScreen() {
                 </View>
               </View>
 
-              {/* Main Headline */}
+              
               <Text style={styles.heroHeading}>
                 {MEMBERSHIP_PAGE_DATA.hero.title}{'\n'}
                 <Text style={styles.heroHeadingHighlight}>
@@ -216,7 +204,7 @@ export default function CommunityScreen() {
                 {MEMBERSHIP_PAGE_DATA.hero.lead}
               </Text>
 
-              {/* Digital Alumni Credential Card (Mirroring Web Hero Graphic) */}
+              
               <View style={styles.digitalCardWrap}>
                 <LinearGradient
                   colors={['#06152D', '#0B2447']}
@@ -239,7 +227,7 @@ export default function CommunityScreen() {
                   </View>
 
                   <View style={styles.digitalCardMidRow}>
-                    {/* Golden Chip Graphic */}
+                    
                     <View style={styles.chipGraphic}>
                       <View style={styles.chipInnerLine} />
                     </View>
@@ -267,7 +255,7 @@ export default function CommunityScreen() {
               </View>
             </LinearGradient>
 
-            {/* MEMBERSHIP TIERS SECTION */}
+            
             <View style={styles.sectionContainer}>
               <View style={styles.centerHeaderBlock}>
                 <View style={styles.tiersPill}>
@@ -285,9 +273,9 @@ export default function CommunityScreen() {
                 </Text>
               </View>
 
-              {/* MAIN ₹5000.00 LIFE MEMBERSHIP CARD */}
+              
               <View style={styles.lifeMembershipCard}>
-                {/* Circular Gold Seal */}
+                
                 <View style={styles.sealCircleOuter}>
                   <View style={styles.sealCircleInner}>
                     <Ionicons name="trophy-outline" size={16} color="#B45309" />
@@ -309,7 +297,7 @@ export default function CommunityScreen() {
                   {MEMBERSHIP_PAGE_DATA.membershipTier.priceNote}
                 </Text>
 
-                {/* Features List with Green Circular Checkmarks */}
+                
                 <View style={styles.lifeFeaturesList}>
                   {MEMBERSHIP_PAGE_DATA.membershipTier.features.map((feat, fIdx) => (
                     <View key={fIdx} style={styles.featureRow}>
@@ -321,7 +309,7 @@ export default function CommunityScreen() {
                   ))}
                 </View>
 
-                {/* Solid Blue Button */}
+                
                 <TouchableOpacity
                   style={styles.lifeActionBtn}
                   activeOpacity={0.85}
@@ -334,7 +322,7 @@ export default function CommunityScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* 3 VALUE CARDS (01, 02, 03) */}
+              
               <View style={styles.valueCardsGrid}>
                 {MEMBERSHIP_PAGE_DATA.valueCards.map((vCard) => (
                   <View key={vCard.num} style={styles.valueCard}>
@@ -345,7 +333,7 @@ export default function CommunityScreen() {
                 ))}
               </View>
 
-              {/* BOTTOM CTA BANNER CARD */}
+              
               <LinearGradient
                 colors={['#071D3F', '#0B2447']}
                 start={{ x: 0, y: 0 }}
@@ -374,12 +362,10 @@ export default function CommunityScreen() {
           </>
         )}
 
-        {/* ================================================================
-            SUB-PAGE 2: JOIN ALUMNI GROUPS (1:1 Web Portal Screenshot Match)
-            ================================================================ */}
+        
         {activePageId === 'alumni-groups' && (
           <>
-            {/* HERO BANNER WITH CONSTELLATION NETWORK */}
+            
             <LinearGradient
               colors={['#071D3F', '#0B3B82', '#1558B0']}
               start={{ x: 0, y: 0 }}
@@ -387,13 +373,6 @@ export default function CommunityScreen() {
               style={styles.heroSection}
             >
               <View style={styles.heroTopMeta}>
-                <View style={styles.breadcrumbRow}>
-                  <Ionicons name="home" size={11} color="rgba(255, 255, 255, 0.75)" />
-                  <Text style={styles.breadcrumbText}>
-                    {ALUMNI_GROUPS_DATA.hero.breadcrumb}
-                  </Text>
-                </View>
-
                 <View style={styles.heroBadgePill}>
                   <Ionicons name="git-network" size={11} color="#F7D58B" style={{ marginRight: 4 }} />
                   <Text style={styles.heroBadgePillText}>
@@ -410,9 +389,9 @@ export default function CommunityScreen() {
                 {ALUMNI_GROUPS_DATA.hero.lead}
               </Text>
 
-              {/* Constellation / Orbit Network Graphic (Matching Web Screenshot) */}
+              
               <View style={styles.orbitContainer}>
-                {/* Center Hub */}
+                
                 <View style={styles.orbitCenterHub}>
                   <View style={styles.orbitCenterInner}>
                     <Ionicons name="school" size={20} color="#F7D58B" />
@@ -420,7 +399,7 @@ export default function CommunityScreen() {
                   </View>
                 </View>
 
-                {/* 4 Orbit Node Pills */}
+                
                 <View style={styles.orbitNodesRow}>
                   {ALUMNI_GROUPS_DATA.hero.networkNodes.map((node) => (
                     <View key={node.id} style={styles.orbitNodePill}>
@@ -438,7 +417,7 @@ export default function CommunityScreen() {
             </LinearGradient>
 
             <View style={styles.sectionContainer}>
-              {/* SECTION HEADER BLOCK */}
+              
               <View style={styles.centerHeaderBlock}>
                 <View style={styles.tiersPill}>
                   <Text style={styles.tiersPillText}>
@@ -455,7 +434,7 @@ export default function CommunityScreen() {
                 </Text>
               </View>
 
-              {/* OFFICIAL WHATSAPP GROUP CARD (1:1 Web Portal Screenshot) */}
+              
               <View style={styles.officialGroupCard}>
                 <View style={styles.groupCardHeader}>
                   <View style={styles.whatsappIconBox}>
@@ -491,7 +470,7 @@ export default function CommunityScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* 3 GUIDELINE CARDS (Verified Members, Career Opportunities, Mutual Respect) */}
+              
               <View style={styles.guidelinesList}>
                 {ALUMNI_GROUPS_DATA.guidelines.map((guide) => (
                   <View key={guide.id} style={styles.guidelineCard}>
@@ -508,9 +487,7 @@ export default function CommunityScreen() {
           </>
         )}
 
-        {/* ================================================================
-            SUB-PAGE 3: BATCHMATES (1:1 Web Portal Screenshot Match)
-            ================================================================ */}
+        
         {activePageId === 'batchmates' && (
           <>
             <LinearGradient
@@ -520,13 +497,6 @@ export default function CommunityScreen() {
               style={styles.heroSection}
             >
               <View style={styles.heroTopMeta}>
-                <View style={styles.breadcrumbRow}>
-                  <Ionicons name="home" size={11} color="rgba(255, 255, 255, 0.75)" />
-                  <Text style={styles.breadcrumbText}>
-                    {BATCHMATES_PAGE_DATA.hero.breadcrumb}
-                  </Text>
-                </View>
-
                 <View style={styles.heroBadgePill}>
                   <Ionicons name="school" size={11} color="#F7D58B" style={{ marginRight: 4 }} />
                   <Text style={styles.heroBadgePillText}>
@@ -543,7 +513,7 @@ export default function CommunityScreen() {
                 {BATCHMATES_PAGE_DATA.hero.lead}
               </Text>
 
-              {/* 4 Featured Badges from Web Screenshot */}
+              
               <View style={styles.featuredBadgesRow}>
                 {BATCHMATES_PAGE_DATA.hero.featuredBadges?.map((badgeText, idx) => (
                   <View key={idx} style={styles.featuredBadgePill}>
@@ -554,7 +524,7 @@ export default function CommunityScreen() {
             </LinearGradient>
 
             <View style={styles.sectionContainer}>
-              {/* SECTION HEADER BLOCK */}
+              
               <View style={styles.centerHeaderBlock}>
                 <View style={styles.tiersPill}>
                   <Text style={styles.tiersPillText}>
@@ -571,7 +541,7 @@ export default function CommunityScreen() {
                 </Text>
               </View>
 
-              {/* BATCH FILTER / SEARCH BAR */}
+              
               <View style={styles.batchSearchBox}>
                 <Ionicons name="search" size={16} color="#64748B" style={{ marginRight: 8 }} />
                 <TextInput
@@ -589,7 +559,7 @@ export default function CommunityScreen() {
                 ) : null}
               </View>
 
-              {/* BATCHES GRID */}
+              
               <View style={styles.batchesListContainer}>
                 {BATCHMATES_PAGE_DATA.batches
                   .filter((b) => {
@@ -599,20 +569,20 @@ export default function CommunityScreen() {
                   })
                   .map((batch) => (
                     <View key={batch.year} style={styles.exactBatchCard}>
-                      {/* Top Golden Dashed Ring with Blue Emblem */}
+                      
                       <View style={styles.emblemDashedOuterRing}>
                         <View style={styles.emblemBlueCircle}>
                           <Ionicons name="school" size={26} color="#FFFFFF" />
                         </View>
                       </View>
 
-                      {/* Uppercase BATCH OF Label */}
+                      
                       <Text style={styles.exactBatchSubLabel}>BATCH OF</Text>
 
-                      {/* Big Bold Year (e.g. 2022) */}
+                      
                       <Text style={styles.exactBatchYearText}>{batch.year}</Text>
 
-                      {/* Light Blue Pill Badge with People Icon */}
+                      
                       <View style={styles.exactBatchPill}>
                         <Ionicons
                           name="people"
@@ -623,7 +593,7 @@ export default function CommunityScreen() {
                         <Text style={styles.exactBatchPillText}>{batch.count}</Text>
                       </View>
 
-                      {/* Outlined "View Batch ➔" Button */}
+                      
                       <TouchableOpacity
                         style={styles.exactViewBatchBtn}
                         activeOpacity={0.8}
@@ -644,9 +614,7 @@ export default function CommunityScreen() {
           </>
         )}
 
-        {/* ================================================================
-            SUB-PAGES 4, 5, 6: COLLEGE MANAGEMENT (Horticulture, Agriculture, Forestry)
-            ================================================================ */}
+        
         {['horticulture', 'agriculture', 'forestry'].includes(activePageId) && (
           <>
             {(() => {
@@ -658,7 +626,7 @@ export default function CommunityScreen() {
 
               return (
                 <>
-                  {/* Hero Banner for Selected College (Matching Web Screenshot 1:1) */}
+                  
                   <LinearGradient
                     colors={['#071D3F', '#0B3B82', '#1558B0']}
                     start={{ x: 0, y: 0 }}
@@ -666,14 +634,7 @@ export default function CommunityScreen() {
                     style={styles.heroSection}
                   >
                     <View style={styles.heroTopMeta}>
-                      <View style={styles.breadcrumbRow}>
-                        <Ionicons name="home" size={11} color="rgba(255, 255, 255, 0.75)" />
-                        <Text style={styles.breadcrumbText}>
-                          {collegeData.breadcrumb}
-                        </Text>
-                      </View>
-
-                      {/* College Tag Pill (e.g. 🍃 Horticulture & Allied Sciences) */}
+                      
                       <View style={[styles.collegeCategoryTag, { backgroundColor: collegeData.tagBg }]}>
                         <Ionicons name={collegeData.tagIcon} size={11} color={collegeData.tagColor} style={{ marginRight: 4 }} />
                         <Text style={[styles.collegeCategoryTagText, { color: collegeData.tagColor }]}>
@@ -682,7 +643,7 @@ export default function CommunityScreen() {
                       </View>
                     </View>
 
-                    {/* Yellow Admin Subtitle (⚠️ VCSG UUHF • UNIVERSITY ADMINISTRATION) */}
+                    
                     <View style={styles.adminSubtitleRow}>
                       <Ionicons name="shield-checkmark" size={11} color="#F7D58B" style={{ marginRight: 5 }} />
                       <Text style={styles.adminSubtitleText}>
@@ -701,7 +662,7 @@ export default function CommunityScreen() {
                       {collegeData.hero.lead}
                     </Text>
 
-                    {/* Council Orbit Graphic (Matching Web Screenshot) */}
+                    
                     <View style={styles.councilOrbitContainer}>
                       <View style={styles.councilOrbitHub}>
                         <Ionicons name="business" size={18} color="#F7D58B" />
@@ -730,7 +691,7 @@ export default function CommunityScreen() {
                   </LinearGradient>
 
                   <View style={styles.sectionContainer}>
-                    {/* COUNCIL BODIES HORIZONTAL FILTER (MATCHING WEB SCREENSHOT 1:1) */}
+                    
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -768,7 +729,7 @@ export default function CommunityScreen() {
                       })}
                     </ScrollView>
 
-                    {/* CONTENT: EMPTY STATE OR 1:1 MEMBER CARD FROM SCREENSHOT */}
+                    
                     {members.length === 0 ? (
                       <View style={styles.webEmptyStateCard}>
                         <View style={styles.emptyIconCircle}>
@@ -938,7 +899,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
-  /* HERO BANNER */
+  
   heroSection: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.lg,
@@ -994,7 +955,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
 
-  /* DIGITAL CARD IN HERO (1:1 Web Screenshot representation) */
+  
   digitalCardWrap: {
     marginTop: 4,
   },
@@ -1083,7 +1044,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
 
-  /* SECTION CONTAINER */
+  
   sectionContainer: {
     paddingHorizontal: SPACING.md,
     marginTop: -16,
@@ -1125,7 +1086,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
 
-  /* MAIN LIFE MEMBERSHIP CARD (1:1 from Screenshot) */
+  
   lifeMembershipCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.lg,
@@ -1443,7 +1404,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
 
-  /* EXACT BATCH CARD (1:1 Screenshot Match - 2 Cards per Row) */
+  
   batchesListContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1671,7 +1632,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
-  /* EMPTY STATE MATCHING WEB SCREENSHOT 1:1 */
+  
   webEmptyStateCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -1708,7 +1669,7 @@ const styles = StyleSheet.create({
     maxWidth: 290,
   },
 
-  /* COUNCIL MEMBERS 1:1 CARD (Matching Screenshot - 2 Cards per Row) */
+  
   councilMembersGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -6,22 +6,39 @@ import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { ABOUT_ALUMNI_DATA, UNIVERSITY_INFO } from '../../constants/mockData';
 import SectionHeader from '../common/SectionHeader';
 
-export default function AboutUs() {
+export default function AboutUs({ cmsData }) {
   const router = useRouter();
+
+  const title = cmsData?.about_us_title || cmsData?.about_us_setting?.title || ABOUT_ALUMNI_DATA.title;
+  const description = cmsData?.about_us_description
+    ? cmsData.about_us_description.replace(/<[^>]*>?/gm, '').trim()
+    : (cmsData?.about_us_setting?.description || ABOUT_ALUMNI_DATA.description);
+
+  const stats = useMemo(() => {
+    if (cmsData?.stats) {
+      return [
+        { label: 'Registered Alumni', value: `${cmsData.stats.total_alumni || 0}+` },
+        { label: 'Academic Depts', value: `${cmsData.stats.total_departments || 0}+` },
+        { label: 'Passing Batches', value: `${cmsData.stats.total_batches || 0}+` },
+      ];
+    }
+    return ABOUT_ALUMNI_DATA.stats;
+  }, [cmsData]);
 
   const handleExploreDirectory = () => {
     router.navigate('/(tabs)/alumni');
   };
 
   const handleContact = async () => {
-    const url = 'mailto:alumniuuhf@gmail.com';
+    const email = cmsData?.app_email || UNIVERSITY_INFO.email;
+    const url = `mailto:${email}`;
     const supported = await Linking.canOpenURL(url);
     if (supported) {
       Linking.openURL(url);
     } else {
       Alert.alert(
         'Campus Contact',
-        `Official Email: ${UNIVERSITY_INFO.email}\nHelpline: ${UNIVERSITY_INFO.helpline}\nCampus: ${UNIVERSITY_INFO.campusHeadquarters}`
+        `Official Email: ${email}\nHelpline: ${cmsData?.app_contact_number || UNIVERSITY_INFO.helpline}\nCampus: ${cmsData?.app_location || UNIVERSITY_INFO.campusHeadquarters}`
       );
     }
   };
@@ -31,29 +48,33 @@ export default function AboutUs() {
       <SectionHeader
         badge={ABOUT_ALUMNI_DATA.badge}
         icon="school-outline"
-        title={ABOUT_ALUMNI_DATA.title}
+        title={title}
       />
 
       <View style={styles.card}>
-        {/* University Crest & Name Header */}
+        
         <View style={styles.brandingHeaderRow}>
           <Image
-            source={UNIVERSITY_INFO.logoImage}
+            source={
+              (typeof cmsData?.app_logo === 'string' && cmsData.app_logo.startsWith('http'))
+                ? { uri: cmsData.app_logo }
+                : UNIVERSITY_INFO.logoImage
+            }
             style={styles.sealLogo}
             resizeMode="contain"
           />
           <View style={styles.brandingTextCol}>
             <Text style={styles.universityOfficialName}>
-              {UNIVERSITY_INFO.formalName}
+              {cmsData?.app_name || UNIVERSITY_INFO.formalName}
             </Text>
             <Text style={styles.estdText}>Estd. 2011 • State University of Uttarakhand</Text>
           </View>
         </View>
 
-        {/* Website Narrative Text */}
-        <Text style={styles.descriptionText}>{ABOUT_ALUMNI_DATA.description}</Text>
+        
+        <Text style={styles.descriptionText}>{description}</Text>
 
-        {/* Heritage Floating Seal Pill */}
+        
         <View style={styles.heritagePill}>
           <View style={styles.heritageIconWrap}>
             <Ionicons name="ribbon" size={16} color="#C89933" />
@@ -64,9 +85,9 @@ export default function AboutUs() {
           </View>
         </View>
 
-        {/* 3 Stat Counters */}
+        
         <View style={styles.statsContainer}>
-          {ABOUT_ALUMNI_DATA.stats.map((stat, index) => (
+          {stats.map((stat, index) => (
             <View key={stat.label} style={[styles.statBox, index > 0 && styles.statDivider]}>
               <Text style={styles.statValue}>{stat.value}</Text>
               <Text style={styles.statLabel}>{stat.label}</Text>
@@ -74,7 +95,7 @@ export default function AboutUs() {
           ))}
         </View>
 
-        {/* Action Buttons matching Website */}
+        
         <View style={styles.actionButtonsRow}>
           <TouchableOpacity
             style={styles.primaryBtn}
@@ -83,7 +104,7 @@ export default function AboutUs() {
           >
             <Ionicons name="people" size={15} color="#FFFFFF" />
             <Text style={styles.primaryBtnText}>Explore Alumni Directory</Text>
-            {/* <Ionicons name="arrow-forward" size={13} color="#FFFFFF" /> */}
+            
           </TouchableOpacity>
 
           <TouchableOpacity

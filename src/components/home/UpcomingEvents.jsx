@@ -1,19 +1,63 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { UPCOMING_EVENTS } from '../../constants/mockData';
+import { eventsApi } from '../../services/api';
 
 export default function UpcomingEvents() {
   const router = useRouter();
+  const [eventsList, setEventsList] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchEvents = async () => {
+      try {
+        const res = await eventsApi.getEvents();
+        const raw = res?.data?.data || res?.data || res || [];
+        const list = Array.isArray(raw) ? raw : [];
+        if (isMounted) {
+          const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+          const formatted = list.slice(0, 3).map((item) => {
+            const rawDate = item.date ? String(item.date).replace(' ', 'T') : null;
+            const d = rawDate ? new Date(rawDate) : new Date();
+            const validDate = !isNaN(d.getTime()) ? d : new Date();
+            const bannerUrl = (typeof item.event_banner === 'string' && item.event_banner.startsWith('http'))
+              ? item.event_banner
+              : (typeof item.thumbnail === 'string' && item.thumbnail.startsWith('http'))
+              ? item.thumbnail
+              : null;
+            return {
+              id: item.id,
+              title: item.title || 'University Event',
+              day: String(validDate.getDate()).padStart(2, '0'),
+              month: months[validDate.getMonth()],
+              time: item.time || '10:00 AM - 04:00 PM',
+              location: item.location || 'Campus / Virtual',
+              image: bannerUrl ? { uri: bannerUrl } : require('../../../assets/icon.png'),
+            };
+          });
+          setEventsList(formatted);
+        }
+      } catch (err) {
+        console.warn('Failed to load home upcoming events:', err);
+        if (isMounted) setEventsList([]);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+    fetchEvents();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleEventPress = (event) => {
-    // If event corresponds to one of past conclaves or detail
     router.push({
       pathname: '/event-detail',
       params: {
-        id: event.id === 2 ? 'event-2' : event.id === 1 ? 'event-4' : 'event-2',
+        id: event.id,
       },
     });
   };
@@ -22,13 +66,25 @@ export default function UpcomingEvents() {
     router.push('/(tabs)/events');
   };
 
+  if (loading) {
+    return (
+      <View style={[styles.container, { paddingVertical: 24, alignItems: 'center' }]}>
+        <ActivityIndicator size="small" color="#0B3B82" />
+      </View>
+    );
+  }
+
+  if (eventsList.length === 0) {
+    return null;
+  }
+
   return (
     <View style={styles.container}>
-      {/* Section Header with Blue Vertical Indicator Bar */}
+      
       <View style={styles.headerRow}>
         <View style={styles.titleWithBar}>
           <View style={styles.accentBar} />
-          <Text style={styles.sectionTitle}>Upcoming Events</Text>
+          <Text style={styles.sectionTitle}>University Events</Text>
         </View>
         <TouchableOpacity
           style={styles.viewAllBtn}
@@ -40,22 +96,22 @@ export default function UpcomingEvents() {
         </TouchableOpacity>
       </View>
 
-      {/* Events List */}
+      
       <View style={styles.eventsContainer}>
-        {(UPCOMING_EVENTS || []).map((event) => (
+        {eventsList.map((event) => (
           <TouchableOpacity
             key={event.id}
             style={styles.eventCard}
             activeOpacity={0.8}
             onPress={() => handleEventPress(event)}
           >
-            {/* Date Badge */}
+            
             <View style={styles.dateBadge}>
               <Text style={styles.dateDay}>{event.day}</Text>
               <Text style={styles.dateMonth}>{event.month}</Text>
             </View>
 
-            {/* Event Details */}
+            
             <View style={styles.detailsColumn}>
               <Text style={styles.eventTitle} numberOfLines={1}>
                 {event.title}
@@ -72,9 +128,9 @@ export default function UpcomingEvents() {
               </View>
             </View>
 
-            {/* Local Image Thumbnail */}
+            
             <Image
-              source={event.localImage}
+              source={event.image}
               style={styles.thumbnail}
               resizeMode="cover"
             />

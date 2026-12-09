@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,20 +10,74 @@ import {
   Alert,
   Platform,
   StatusBar,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MY_EVENTS_LIST } from '../constants/eventsData';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { eventsApi } from '../services/api';
 import { COLORS } from '../constants/theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-/**
- * My Event Screen
- * 1:1 match with Screenshot 3 (alumni.vcsguuhf.ac.in/event/my-event)
- * Core academic blue design system (#0B3B82)
- */
+const formatEventType = (typeVal, priceVal) => {
+  if (typeVal === 2 || typeVal === '2' || String(typeVal).toLowerCase() === 'paid') return 'Paid';
+  if (priceVal && parseFloat(priceVal) > 0) return 'Paid';
+  return 'Free';
+};
+
+const formatEventDate = (dateStr, timeStr) => {
+  if (!dateStr) return 'TBA';
+  try {
+    const normalized = typeof dateStr === 'string' ? dateStr.replace(' ', 'T') : dateStr;
+    const date = new Date(normalized);
+    if (isNaN(date.getTime())) {
+      const parts = String(dateStr).split(/[- :T]/);
+      if (parts.length >= 3) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const year = parts[0];
+        const monthIdx = parseInt(parts[1], 10) - 1;
+        const day = parts[2];
+        const monthName = months[monthIdx] || parts[1];
+        let timeFormatted = '';
+        if (parts.length >= 5 && (parseInt(parts[3], 10) > 0 || parseInt(parts[4], 10) > 0)) {
+          const hour = parseInt(parts[3], 10);
+          const min = parts[4];
+          const ampm = hour >= 12 ? 'PM' : 'AM';
+          const hour12 = hour % 12 || 12;
+          timeFormatted = ` • ${hour12}:${min} ${ampm}`;
+        } else if (timeStr) {
+          timeFormatted = ` • ${timeStr}`;
+        }
+        return `${day} ${monthName} ${year}${timeFormatted}`;
+      }
+      return String(dateStr);
+    }
+
+    const day = date.getDate().toString().padStart(2, '0');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = months[date.getMonth()];
+    const year = date.getFullYear();
+
+    const hours = date.getHours();
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    let timeFormatted = '';
+    if (hours !== 0 || date.getMinutes() !== 0) {
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      const hour12 = hours % 12 || 12;
+      timeFormatted = ` • ${hour12}:${minutes} ${ampm}`;
+    } else if (timeStr) {
+      timeFormatted = ` • ${timeStr}`;
+    }
+
+    return `${day} ${month} ${year}${timeFormatted}`;
+  } catch {
+    return String(dateStr || 'TBA');
+  }
+};
+
 export default function MyEventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -33,11 +87,77 @@ export default function MyEventsScreen() {
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [myEvents, setMyEvents] = useState(MY_EVENTS_LIST);
+  const [myEvents, setMyEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+
+  const fetchMyEvents = async () => {
+    try {
+      setLoading(true);
+      const res = await eventsApi.getMyEvents();
+      let apiEvents = [];
+      if (res && res.success !== false) {
+        const raw = res.data !== undefined ? res.data : res;
+        const list = Array.isArray(raw) ? raw : (raw?.data && Array.isArray(raw.data) ? raw.data : []);
+        apiEvents = list.map((item) => ({
+          id: item.id,
+          title: item.title || 'Untitled Event',
+          category: item.category?.name || item.category || (item.event_category_id === 5 ? 'Reunions' : item.event_category_id === 6 ? 'Webinors' : item.event_category_id === 7 ? 'Games' : 'All'),
+          type: formatEventType(item.type, item.price),
+          dateTime: formatEventDate(item.date, item.time),
+          location: item.location || 'Campus / Virtual',
+          status: item.status === 1 || item.status === 'approved' ? 'Approved' : (item.status === 0 || item.status === 'pending' ? 'Pending' : 'Published'),
+          isMyCreation: true,
+        }));
+      }
+
+      // Merge with local AsyncStorage events
+      let localEvents = [];
+      try {
+        const stored = await AsyncStorage.getItem('@vcsg_my_events');
+        if (stored) {
+          localEvents = JSON.parse(stored);
+        }
+      } catch (storageErr) {
+        console.warn('Failed to read local my events:', storageErr);
+      }
+
+      const merged = [...apiEvents];
+      localEvents.forEach((loc) => {
+        const exists = merged.some(
+          (m) => m.id === loc.id || (m.title && loc.title && m.title.trim().toLowerCase() === loc.title.trim().toLowerCase())
+        );
+        if (!exists) {
+          merged.push(loc);
+        }
+      });
+
+      setMyEvents(merged);
+    } catch (err) {
+      console.warn('Failed to load my events:', err);
+      try {
+        const stored = await AsyncStorage.getItem('@vcsg_my_events');
+        if (stored) {
+          setMyEvents(JSON.parse(stored));
+        } else {
+          setMyEvents([]);
+        }
+      } catch {
+        setMyEvents([]);
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMyEvents();
+  }, []);
 
   const filteredEvents = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -59,9 +179,28 @@ export default function MyEventsScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
-            setMyEvents((prev) => prev.filter((e) => e.id !== item.id));
-            Alert.alert('Deleted', `"${item.title}" has been deleted.`);
+          onPress: async () => {
+            try {
+              if (item.id) {
+                await eventsApi.deleteEvent(item.id);
+              }
+
+              try {
+                const stored = await AsyncStorage.getItem('@vcsg_my_events');
+                if (stored) {
+                  const list = JSON.parse(stored);
+                  const updated = list.filter((e) => e.id !== item.id && e.title !== item.title);
+                  await AsyncStorage.setItem('@vcsg_my_events', JSON.stringify(updated));
+                }
+              } catch (storageErr) {
+                console.warn('Failed to delete from storage:', storageErr);
+              }
+
+              setMyEvents((prev) => prev.filter((e) => e.id !== item.id && e.title !== item.title));
+              Alert.alert('Deleted', `"${item.title}" has been deleted.`);
+            } catch (err) {
+              Alert.alert('Error', 'Failed to delete event. Please try again.');
+            }
           },
         },
       ]
@@ -83,7 +222,7 @@ export default function MyEventsScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -111,18 +250,28 @@ export default function MyEventsScreen() {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchMyEvents();
+            }}
+            colors={['#0B3B82']}
+          />
+        }
       >
-        {/* Page Title Row matching Screenshot 3 */}
+        
         <View style={styles.pageHeaderRow}>
           <View>
             <Text style={styles.pageTitle}>My Event</Text>
-            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/event/my-event</Text>
+            <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/event/my-event</Text>
           </View>
         </View>
 
-        {/* Card Container */}
+        
         <View style={styles.cardContainer}>
-          {/* Controls Bar: Search & Entries */}
+          
           <View style={styles.controlsRow}>
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
@@ -181,7 +330,7 @@ export default function MyEventsScreen() {
             </View>
           )}
 
-          {/* View Mode Toggle: Card View vs Table View */}
+          
           <View style={styles.viewModeToggleRow}>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
@@ -226,8 +375,13 @@ export default function MyEventsScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* DUAL VIEW: CARD VIEW OR HORIZONTAL TABLE */}
-          {viewMode === 'cards' ? (
+          
+          {loading && !refreshing ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color="#0B3B82" />
+              <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13, fontWeight: '500' }}>Loading your events...</Text>
+            </View>
+          ) : viewMode === 'cards' ? (
             <View style={styles.cardsListContainer}>
               {filteredEvents.length === 0 ? (
                 <View style={styles.emptyCardState}>
@@ -314,13 +468,13 @@ export default function MyEventsScreen() {
             </View>
           ) : (
             <>
-              {/* Scroll Hint Badge */}
+              
               <View style={styles.scrollHintBadge}>
                 <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
                 <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
               </View>
 
-              {/* Horizontal Scrollable Table Container */}
+              
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={true}
@@ -328,7 +482,7 @@ export default function MyEventsScreen() {
                 contentContainerStyle={styles.horizontalTableScroll}
               >
                 <View style={styles.tableInnerWrapper}>
-                  {/* Table Header Row (Exact columns from Screenshot 3) */}
+                  
                   <View style={styles.tableHeaderRow}>
                     <Text style={[styles.tableHeaderCell, { width: 180 }]}>Event Title</Text>
                     <Text style={[styles.tableHeaderCell, { width: 120 }]}>Category</Text>
@@ -339,7 +493,7 @@ export default function MyEventsScreen() {
                     <Text style={[styles.tableHeaderCell, { width: 100, textAlign: 'center' }]}>Action</Text>
                   </View>
 
-                  {/* Table Rows (3 exact records from Screenshot 3) */}
+                  
                   {filteredEvents.length === 0 ? (
                     <View style={styles.emptyTableState}>
                       <Text style={styles.emptyTableText}>No events found</Text>
@@ -357,14 +511,14 @@ export default function MyEventsScreen() {
                           <Text style={styles.eventTitleText}>{item.title}</Text>
                         </View>
 
-                        {/* Category Pill */}
+                        
                         <View style={{ width: 120 }}>
                           <View style={styles.categoryPill}>
                             <Text style={styles.categoryPillText}>{item.category}</Text>
                           </View>
                         </View>
 
-                        {/* Type Badge */}
+                        
                         <View style={{ width: 75 }}>
                           <View
                             style={[
@@ -383,24 +537,24 @@ export default function MyEventsScreen() {
                           </View>
                         </View>
 
-                        {/* Date & Time */}
+                        
                         <View style={{ width: 150, paddingRight: 6 }}>
                           <Text style={styles.metaText}>{item.dateTime}</Text>
                         </View>
 
-                        {/* Location */}
+                        
                         <View style={{ width: 130, paddingRight: 6 }}>
                           <Text style={styles.metaText}>{item.location}</Text>
                         </View>
 
-                        {/* Status Approved Badge */}
+                        
                         <View style={{ width: 95 }}>
                           <View style={styles.statusApprovedBadge}>
                             <Text style={styles.statusApprovedText}>{item.status}</Text>
                           </View>
                         </View>
 
-                        {/* Action Icons (Edit, Delete, Eye View matching Screenshot 3) */}
+                        
                         <View style={[styles.actionCol, { width: 100, justifyContent: 'center' }]}>
                           <TouchableOpacity
                             style={styles.actionIconBtn}
@@ -432,7 +586,7 @@ export default function MyEventsScreen() {
             </>
           )}
 
-          {/* Table Footer matching Screenshot 3 */}
+          
           <View style={styles.tableFooterRow}>
             <Text style={styles.footerCountText}>
               Showing 1 to {Math.min(filteredEvents.length, entriesPerPage)} of{' '}

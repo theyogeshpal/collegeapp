@@ -1,38 +1,143 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
-  Dimensions,
   Linking,
   Share,
   Platform,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
-import { ALUMNI_DIRECTORY_DATA } from '../constants/directoryData';
+import { alumniApi } from '../services/api';
 import ContactCardModal from '../components/common/ContactCardModal';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const AVATAR_COLORS = [
+  '#0B3B82', '#1E40AF', '#059669', '#D97706', '#7C3AED',
+  '#DC2626', '#0284C7', '#4F46E5', '#0D9488', '#B45309'
+];
+
+const getAvatarColor = (name) => {
+  if (!name) return '#0B3B82';
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const index = Math.abs(hash) % AVATAR_COLORS.length;
+  return AVATAR_COLORS[index];
+};
+
+const getInitials = (name) => {
+  if (!name) return 'AL';
+  const parts = name.trim().split(' ').filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+};
 
 export default function AlumniProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
-  // Find alumni by id or fallback to first alumni (Abhishek - id: 'alm-1')
-  const alumni =
-    ALUMNI_DIRECTORY_DATA.find((item) => item.id === params.id || item.id === `alm-${params.id}`) ||
-    ALUMNI_DIRECTORY_DATA[0];
+  const [alumni, setAlumni] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // Contact Card Modal (Screenshots 1 & 2)
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        if (params.id) {
+          const res = await alumniApi.getAlumniDetail(params.id);
+          const u = res?.data || res;
+          if (u) {
+            const al = u.alumni || {};
+            setAlumni({
+              id: u.id,
+              userId: u.id,
+              name: u.name || params.name || 'Alumni Member',
+              nickName: al.nick_name || '-',
+              email: u.email || params.email || '-',
+              phone: u.mobile || params.mobile || '-',
+              mobile: u.mobile || params.mobile || '-',
+              batch: al.batch?.name || (u.batch_year ? `Batch ${u.batch_year}` : (params.batch || '-')),
+              courseDegree: al.course?.name || u.course || params.course || '-',
+              discipline: al.discipline?.name || u.discipline || '-',
+              passingYear: al.passing_year?.name || (u.passing_year ? String(u.passing_year) : (params.passingYear || '-')),
+              college: al.college?.name || u.college || params.college || 'VCSG UUHF',
+              idNumber: al.id_number || '-',
+              dateOfBirth: al.dob || u.dob || '-',
+              gender: al.gender || u.gender || '-',
+              city: al.city || u.city || '-',
+              state: al.state || u.state || '-',
+              country: al.country || 'India',
+              pinCode: al.pincode || u.pincode || '-',
+            });
+            return;
+          }
+        }
+        if (params.name) {
+          setAlumni({
+            id: params.id,
+            userId: params.id,
+            name: params.name,
+            nickName: '-',
+            email: params.email || '-',
+            phone: params.mobile || '-',
+            mobile: params.mobile || '-',
+            batch: params.batch || '-',
+            courseDegree: params.degree || params.course || '-',
+            discipline: params.discipline || '-',
+            passingYear: params.passingYear || '-',
+            college: params.college || 'VCSG UUHF',
+            idNumber: '-',
+            dateOfBirth: '-',
+            gender: '-',
+            city: params.city || '-',
+            state: params.state || '-',
+            country: 'India',
+            pinCode: '-',
+          });
+        }
+      } catch (err) {
+        console.warn('Failed to load alumni profile detail:', err);
+        if (params.name) {
+          setAlumni({
+            id: params.id,
+            userId: params.id,
+            name: params.name,
+            nickName: '-',
+            email: params.email || '-',
+            phone: params.mobile || '-',
+            mobile: params.mobile || '-',
+            batch: params.batch || '-',
+            courseDegree: params.degree || params.course || '-',
+            discipline: params.discipline || '-',
+            passingYear: params.passingYear || '-',
+            college: params.college || 'VCSG UUHF',
+            idNumber: '-',
+            dateOfBirth: '-',
+            gender: '-',
+            city: params.city || '-',
+            state: params.state || '-',
+            country: 'India',
+            pinCode: '-',
+          });
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProfile();
+  }, [params.id]);
+
+  // Contact Card Modal
   const [contactCard, setContactCard] = useState({
     visible: false,
     type: 'call',
@@ -41,63 +146,93 @@ export default function AlumniProfileScreen() {
   });
 
   const handleCall = () => {
-    setContactCard({
-      visible: true,
-      type: 'call',
-      name: alumni.name,
-      value: alumni.mobile,
-    });
+    const phone = alumni?.phone || alumni?.mobile;
+    if (phone && phone !== '-') {
+      Linking.openURL(`tel:${phone}`).catch(() => {
+        setContactCard({
+          visible: true,
+          type: 'call',
+          name: alumni?.name || 'Alumni',
+          value: phone,
+        });
+      });
+    } else {
+      Alert.alert('Phone Unavailable', 'No phone number registered.');
+    }
   };
 
   const handleEmail = () => {
-    setContactCard({
-      visible: true,
-      type: 'mail',
-      name: alumni.name,
-      value: alumni.email,
-    });
-  };
-
-  const handleChat = () => {
-    router.push({
-      pathname: '/chat',
-      params: {
-        receiverId: alumni.id || '86',
-        name: alumni.name,
-        avatar: alumni.avatar,
-      },
-    });
+    const email = alumni?.email;
+    if (email && email !== '-') {
+      Linking.openURL(`mailto:${email}`).catch(() => {
+        setContactCard({
+          visible: true,
+          type: 'mail',
+          name: alumni?.name || 'Alumni',
+          value: email,
+        });
+      });
+    } else {
+      Alert.alert('Email Unavailable', 'No email registered.');
+    }
   };
 
   const handleShare = () => {
+    if (!alumni) return;
     Share.share({
-      message: `${alumni.name} | Batch ${alumni.batch} (${alumni.college}) - VCSG UUHF Alumni Network.\nContact: ${alumni.email} | ${alumni.mobile}`,
+      message: `${alumni.name} | Batch ${alumni.batch} (${alumni.college || 'VCSG UUHF'})\nContact: ${alumni.email} | ${alumni.phone || alumni.mobile}`,
     });
   };
 
+  const bioFields = alumni
+    ? [
+        { label: 'Full Name :', value: alumni.name || '-' },
+        { label: 'Nick Name :', value: alumni.nickName || '-' },
+        { label: 'Email :', value: alumni.email || '-', isLink: true, onPress: handleEmail },
+        { label: 'Phone :', value: alumni.phone || alumni.mobile || '-', isLink: true, onPress: handleCall },
+        { label: 'Batch :', value: alumni.batch || '-' },
+        {
+          label: 'Course / Degree :',
+          value: alumni.courseDegree || alumni.course || 'Bachelors of Science (B.Sc.) / B.Sc. (Hons.)',
+        },
+        { label: 'Discipline :', value: alumni.discipline || 'Horticulture' },
+        { label: 'Passing Year :', value: alumni.passingYear || '-' },
+        { label: 'College Name :', value: alumni.college || '-' },
+        { label: 'ID Number :', value: alumni.idNumber || '-' },
+        { label: 'Date of Birth :', value: alumni.dateOfBirth || alumni.dob || '-' },
+        { label: 'Gender :', value: alumni.gender || '-' },
+        { label: 'City :', value: alumni.city || '-' },
+        { label: 'State :', value: alumni.state || '-' },
+        { label: 'Country :', value: alumni.country || '-' },
+        { label: 'Pin Code :', value: alumni.pinCode || '-' },
+      ]
+    : [];
+
   return (
     <View style={styles.screen}>
-      {/* ========================================================
-          1. TOP APP BAR
-          ======================================================== */}
+      
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
           activeOpacity={0.7}
+          accessibilityLabel="Go Back"
         >
           <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
         </TouchableOpacity>
 
         <View style={styles.topBarCenter}>
           <Text style={styles.topBarTitle}>Alumni Profile View</Text>
-          <Text style={styles.topBarSub}>alumni/profile/{params.id || '86'}</Text>
+          <Text style={styles.topBarSub}>
+            alumni/profile/{alumni?.userId || params.id || ''}
+          </Text>
         </View>
 
         <TouchableOpacity
           style={styles.shareHeaderBtn}
           onPress={handleShare}
           activeOpacity={0.7}
+          accessibilityLabel="Share Profile"
         >
           <Ionicons name="share-social-outline" size={18} color="#FFFFFF" />
         </TouchableOpacity>
@@ -105,204 +240,120 @@ export default function AlumniProfileScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 36 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ========================================================
-            2. TOP ALUMNI HEADER CARD (1:1 with Screenshot Header)
-            ======================================================== */}
-        <View style={styles.profileHeaderCard}>
-          <View style={styles.profileHeaderMainRow}>
-            {/* Left: Avatar with Verified Checkmark */}
-            <View style={styles.avatarWrap}>
-              <Image source={{ uri: alumni.avatar }} style={styles.avatarImg} />
-              {alumni.verified && (
-                <View style={styles.verifiedDot}>
-                  <Ionicons name="checkmark" size={12} color="#FFFFFF" />
-                </View>
-              )}
-            </View>
-
-            {/* Name & Academic Tag */}
-            <View style={styles.headerInfoCol}>
-              <Text style={styles.alumniNameHeading}>{alumni.name}</Text>
-              <Text style={styles.alumniCollegeSub}>{alumni.college}</Text>
-              <View style={styles.batchTagPill}>
-                <Ionicons name="school" size={11} color="#0B3B82" style={{ marginRight: 4 }} />
-                <Text style={styles.batchTagText}>
-                  Batch {alumni.batch} • Class of {alumni.passingYear}
+        {loading ? (
+          <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color="#0B3B82" />
+            <Text style={{ marginTop: 12, color: '#64748B', fontSize: 14, fontWeight: '500' }}>
+              Loading Alumni Profile...
+            </Text>
+          </View>
+        ) : !alumni ? (
+          <View style={{ paddingVertical: 60, alignItems: 'center', paddingHorizontal: 24 }}>
+            <Ionicons name="person-circle-outline" size={60} color="#CBD5E1" />
+            <Text style={{ marginTop: 12, color: '#0F172A', fontSize: 16, fontWeight: '700' }}>
+              Alumni Record Not Found
+            </Text>
+            <Text style={{ marginTop: 6, color: '#64748B', fontSize: 13, textAlign: 'center' }}>
+              The requested profile could not be loaded or is awaiting verification.
+            </Text>
+          </View>
+        ) : (
+          <>
+            
+            <View style={styles.identityCard}>
+              
+              <View style={styles.identityLeft}>
+                {alumni.avatar && typeof alumni.avatar === 'string' && alumni.avatar.startsWith('http') ? (
+                  <Image source={{ uri: alumni.avatar }} style={styles.avatarPlaceholder} />
+                ) : (
+                  <View style={[styles.avatarPlaceholder, { backgroundColor: getAvatarColor(alumni.name) }]}>
+                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 20 }}>{getInitials(alumni.name)}</Text>
+                  </View>
+                )}
+                <Text style={styles.alumniNameText} numberOfLines={2}>
+                  {alumni.name}
                 </Text>
               </View>
+
+              
+              <View style={styles.identityRight}>
+                <TouchableOpacity
+                  style={styles.identityContactRow}
+                  onPress={handleCall}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="call" size={15} color="#475569" style={styles.contactIcon} />
+                  <Text style={styles.identityContactText}>
+                    {alumni.phone || alumni.mobile || '-'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.identityContactRow}
+                  onPress={handleEmail}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="mail" size={15} color="#475569" style={styles.contactIcon} />
+                  <Text style={styles.identityContactText} numberOfLines={1}>
+                    {alumni.email || '-'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
 
-          {/* Right/Bottom Contact Strip from Screenshot */}
-          <View style={styles.contactHeaderStrip}>
-            <TouchableOpacity
-              style={styles.contactItemChip}
-              onPress={handleCall}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.contactIconCircle, { backgroundColor: '#DCFCE7' }]}>
-                <Ionicons name="call" size={14} color="#16A34A" />
+        
+        <View style={styles.contentCard}>
+          <Text style={styles.cardHeaderTitle}>Profile Bio</Text>
+          <View style={styles.cardHeaderDivider} />
+
+          <View style={styles.fieldsList}>
+            {bioFields.map((field, index) => (
+              <View
+                key={index}
+                style={[
+                  styles.fieldRow,
+                  index === bioFields.length - 1 && styles.fieldRowLast,
+                ]}
+              >
+                <Text style={styles.fieldLabel}>{field.label}</Text>
+                {field.isLink ? (
+                  <TouchableOpacity
+                    onPress={field.onPress}
+                    activeOpacity={0.7}
+                    style={styles.fieldValueTouch}
+                  >
+                    <Text
+                      style={[
+                        styles.fieldValue,
+                        field.value !== '-' && styles.fieldValueLink,
+                      ]}
+                      numberOfLines={2}
+                    >
+                      {field.value}
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.fieldValue} numberOfLines={3}>
+                    {field.value}
+                  </Text>
+                )}
               </View>
-              <Text style={styles.contactItemText}>{alumni.mobile}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.contactItemChip}
-              onPress={handleEmail}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.contactIconCircle, { backgroundColor: '#E0F2FE' }]}>
-                <Ionicons name="mail" size={14} color="#0284C7" />
-              </View>
-              <Text style={styles.contactItemText}>{alumni.email}</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Quick Action Buttons */}
-          <View style={styles.actionButtonsRow}>
-            <TouchableOpacity
-              style={[styles.primaryActionBtn, { backgroundColor: '#16A34A' }]}
-              onPress={handleCall}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="call" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.primaryActionBtnText}>Call</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.primaryActionBtn, { backgroundColor: '#0B3B82' }]}
-              onPress={handleEmail}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="mail" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.primaryActionBtnText}>Email</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.primaryActionBtn, { backgroundColor: '#D97706' }]}
-              onPress={handleChat}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="chatbubbles" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.primaryActionBtnText}>Chat</Text>
-            </TouchableOpacity>
+            ))}
           </View>
         </View>
 
-        {/* ========================================================
-            3. PROFILE BIO CARD (1:1 with Screenshot Left Table)
-            ======================================================== */}
-        <View style={styles.contentSectionCard}>
-          <View style={styles.sectionTitleRow}>
-            <Ionicons name="person-circle-outline" size={20} color="#0B3B82" style={{ marginRight: 8 }} />
-            <Text style={styles.sectionTitleText}>Profile Bio</Text>
-          </View>
-
-          <View style={styles.tableList}>
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Full Name :</Text>
-              <Text style={styles.tableValue}>{alumni.name}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Nick Name :</Text>
-              <Text style={styles.tableValue}>{alumni.nickName || '-'}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Email :</Text>
-              <Text style={[styles.tableValue, { color: '#0B3B82', fontWeight: '600' }]}>
-                {alumni.email}
-              </Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Phone :</Text>
-              <Text style={styles.tableValue}>{alumni.mobile}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Batch :</Text>
-              <Text style={styles.tableValue}>{alumni.batch}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Course/Degree :</Text>
-              <Text style={styles.tableValue}>
-                {alumni.course || 'Bachelors of Science (B.Sc.)/ B.Sc. (Hons.)'}
-              </Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Discipline :</Text>
-              <Text style={styles.tableValue}>{alumni.discipline || 'Horticulture'}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Passing Year :</Text>
-              <Text style={styles.tableValue}>{alumni.passingYear}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>College Name :</Text>
-              <Text style={styles.tableValue}>{alumni.college}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>ID Number :</Text>
-              <Text style={styles.tableValue}>{alumni.idNumber || '-'}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Date of Birth :</Text>
-              <Text style={styles.tableValue}>{alumni.dob || '-'}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Gender :</Text>
-              <Text style={styles.tableValue}>{alumni.gender || '-'}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>City :</Text>
-              <Text style={styles.tableValue}>{alumni.city || '-'}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>State :</Text>
-              <Text style={styles.tableValue}>{alumni.state || '-'}</Text>
-            </View>
-
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Country :</Text>
-              <Text style={styles.tableValue}>{alumni.country || 'India'}</Text>
-            </View>
-
-            <View style={[styles.tableRow, { borderBottomWidth: 0 }]}>
-              <Text style={styles.tableLabel}>Pin Code :</Text>
-              <Text style={styles.tableValue}>{alumni.pinCode || '-'}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* ========================================================
-            4. EDUCATIONAL INFO CARD (1:1 with Screenshot Right Widget 1)
-            ======================================================== */}
-        <View style={styles.contentSectionCard}>
-          <View style={styles.sectionTitleRow}>
-            <Ionicons name="school-outline" size={20} color="#0B3B82" style={{ marginRight: 8 }} />
-            <Text style={styles.sectionTitleText}>Educational Info</Text>
-          </View>
+        
+        <View style={styles.contentCard}>
+          <Text style={styles.cardHeaderTitle}>Educational Info</Text>
+          <View style={styles.cardHeaderDivider} />
 
           {alumni.educationalInfo && alumni.educationalInfo.length > 0 ? (
             alumni.educationalInfo.map((edu, idx) => (
-              <View key={idx} style={styles.eduItemBox}>
-                <View style={styles.eduIconCircle}>
-                  <Ionicons name="ribbon" size={16} color="#0B3B82" />
-                </View>
+              <View key={idx} style={styles.eduItem}>
+                <Ionicons name="school-outline" size={18} color="#0B3B82" style={{ marginRight: 10 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.eduDegreeText}>{edu.degree}</Text>
                   <Text style={styles.eduInstitutionText}>{edu.institution}</Text>
@@ -311,48 +362,45 @@ export default function AlumniProfileScreen() {
               </View>
             ))
           ) : (
-            <View style={styles.emptyInfoContainer}>
-              <Ionicons name="school-outline" size={28} color="#CBD5E1" />
-              <Text style={styles.emptyInfoText}>No Educational Info Found</Text>
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>No Educational Info Found</Text>
             </View>
           )}
         </View>
 
-        {/* ========================================================
-            5. PROFESSIONAL INFO CARD (1:1 with Screenshot Right Widget 2)
-            ======================================================== */}
-        <View style={styles.contentSectionCard}>
-          <View style={styles.sectionTitleRow}>
-            <Ionicons name="briefcase-outline" size={20} color="#0B3B82" style={{ marginRight: 8 }} />
-            <Text style={styles.sectionTitleText}>Professional Info</Text>
-          </View>
+        
+        <View style={styles.contentCard}>
+          <Text style={styles.cardHeaderTitle}>Professional Info</Text>
+          <View style={styles.cardHeaderDivider} />
 
-          <View style={styles.tableList}>
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Company Name :</Text>
-              <Text style={styles.tableValue}>
-                {alumni.professionalInfo?.companyName || alumni.organization || '-'}
+          <View style={styles.fieldsList}>
+            <View style={styles.fieldRow}>
+              <Text style={styles.fieldLabel}>Company Name :</Text>
+              <Text style={styles.fieldValue}>
+                {alumni.professionalInfo?.companyName || alumni.companyName || '-'}
               </Text>
             </View>
 
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Designation :</Text>
-              <Text style={styles.tableValue}>
+            <View style={styles.fieldRow}>
+              <Text style={styles.fieldLabel}>Designation :</Text>
+              <Text style={styles.fieldValue}>
                 {alumni.professionalInfo?.designation || alumni.designation || '-'}
               </Text>
             </View>
 
-            <View style={[styles.tableRow, { borderBottomWidth: 0 }]}>
-              <Text style={styles.tableLabel}>Office Address :</Text>
-              <Text style={styles.tableValue}>
-                {alumni.professionalInfo?.officeAddress || alumni.address || '-'}
+            <View style={[styles.fieldRow, styles.fieldRowLast]}>
+              <Text style={styles.fieldLabel}>Office Address :</Text>
+              <Text style={styles.fieldValue}>
+                {alumni.professionalInfo?.officeAddress || alumni.officeAddress || '-'}
               </Text>
             </View>
           </View>
         </View>
+        </>
+        )}
       </ScrollView>
 
-      {/* CALL / MAIL MODAL POPUP (Matching Screenshots 1 & 2) */}
+      
       <ContactCardModal
         visible={contactCard.visible}
         type={contactCard.type}
@@ -367,10 +415,9 @@ export default function AlumniProfileScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F6F9FD', // Standard App Theme Background
   },
 
-  // 1. TOP APP BAR
   topBar: {
     backgroundColor: '#071D3F',
     flexDirection: 'row',
@@ -410,6 +457,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  // SCROLL CONTAINER
   scrollView: {
     flex: 1,
   },
@@ -418,142 +466,17 @@ const styles = StyleSheet.create({
     gap: 16,
   },
 
-  // 2. PROFILE HEADER CARD
-  profileHeaderCard: {
+  identityCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 3,
-      },
-    }),
-  },
-  profileHeaderMainRow: {
+    borderColor: '#E8EAE6',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-  },
-  avatarWrap: {
-    position: 'relative',
-    marginRight: 14,
-  },
-  avatarImg: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#E2E8F0',
-    borderWidth: 2,
-    borderColor: '#0B3B82',
-  },
-  verifiedDot: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#16A34A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  headerInfoCol: {
-    flex: 1,
-  },
-  alumniNameHeading: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#071D3F',
-  },
-  alumniCollegeSub: {
-    fontSize: 12.5,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  batchTagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-  },
-  batchTagText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0B3B82',
-  },
-
-  // Contact Strip
-  contactHeaderStrip: {
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    gap: 8,
-  },
-  contactItemChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    padding: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  contactIconCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  contactItemText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1E293B',
-    flex: 1,
-  },
-
-  // Action Buttons
-  actionButtonsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  primaryActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 42,
-    borderRadius: 12,
-  },
-  primaryActionBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-
-  // 3. CONTENT SECTION CARDS
-  contentSectionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    justifyContent: 'space-between',
+    gap: 14,
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -566,93 +489,149 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  sectionTitleRow: {
+  identityLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    flexShrink: 1,
+    minWidth: 160,
   },
-  sectionTitleText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#071D3F',
-  },
-
-  // Table rows
-  tableList: {
-    gap: 1,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-    alignItems: 'flex-start',
-  },
-  tableLabel: {
-    width: 120,
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  tableValue: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
-    lineHeight: 18,
-  },
-
-  // Educational Items
-  eduItemBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  eduIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#E0F2FE',
+  avatarPlaceholder: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#EAEFF5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 14,
+    borderWidth: 1,
+    borderColor: '#D8E0EB',
+  },
+  alumniNameText: {
+    fontSize: 19,
+    fontWeight: '700',
+    color: '#1E293B',
+    letterSpacing: -0.2,
+  },
+  identityRight: {
+    gap: 8,
+    alignItems: 'flex-start',
+    minWidth: 180,
+  },
+  identityContactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  contactIcon: {
+    marginRight: 8,
+  },
+  identityContactText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#334155',
+  },
+
+  // 3, 4, 5. SECTION CARDS
+  contentCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#E8EAE6',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.03,
+        shadowRadius: 5,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  cardHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 10,
+  },
+  cardHeaderDivider: {
+    height: 1,
+    backgroundColor: '#F1F3EE',
+    marginBottom: 14,
+  },
+
+  // FIELDS LIST
+  fieldsList: {
+    gap: 2,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F8F9F6',
+    alignItems: 'flex-start',
+  },
+  fieldRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 2,
+  },
+  fieldLabel: {
+    width: 138,
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#64748B',
+    lineHeight: 18,
+  },
+  fieldValueTouch: {
+    flex: 1,
+  },
+  fieldValue: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1E293B',
+    lineHeight: 18,
+  },
+  fieldValueLink: {
+    color: '#0B3B82',
+  },
+
+  // EDUCATIONAL ITEMS
+  eduItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8F9FA',
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 8,
   },
   eduDegreeText: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#1E293B',
   },
   eduInstitutionText: {
     fontSize: 12,
     color: '#64748B',
-    marginTop: 1,
-  },
-  eduYearText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#0B3B82',
     marginTop: 2,
   },
-  emptyInfoContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 24,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 8,
-  },
-  emptyInfoText: {
-    fontSize: 13,
+  eduYearText: {
+    fontSize: 11.5,
+    color: '#0B3B82',
     fontWeight: '600',
+    marginTop: 2,
+  },
+
+  // EMPTY CONTAINER
+  emptyContainer: {
+    paddingVertical: 18,
+    alignItems: 'flex-start',
+  },
+  emptyText: {
+    fontSize: 13,
     color: '#94A3B8',
+    fontWeight: '500',
+    fontStyle: 'normal',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,11 +10,35 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { LEADERSHIP_VOICES_DATA } from '../../constants/mockData';
 
-export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA }) {
+export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA, cmsData }) {
   // Store which cards have their full message expanded
   const [expandedCards, setExpandedCards] = useState({});
   // Optional active tab filter ('all' or specific card id)
   const [selectedFilter, setSelectedFilter] = useState('all');
+
+  const cardsData = useMemo(() => {
+    if (cmsData?.welcome_speech_setting) {
+      const s = cmsData.welcome_speech_setting;
+      if (s.speaker_name || s.title || s.speech_description || s.message) {
+        const liveLeader = {
+          id: 'vc_live',
+          name: s.speaker_name || s.author_name || LEADERSHIP_VOICES_DATA[0].name,
+          role: s.speaker_designation || s.designation || LEADERSHIP_VOICES_DATA[0].role,
+          category: 'Leadership Desk',
+          image: (typeof s.speaker_photo === 'string' && s.speaker_photo.startsWith('http'))
+            ? { uri: s.speaker_photo }
+            : (typeof s.photo === 'string' && s.photo.startsWith('http'))
+            ? { uri: s.photo }
+            : LEADERSHIP_VOICES_DATA[0].image,
+          message: s.speech_description || s.message || LEADERSHIP_VOICES_DATA[0].message,
+          preview: s.speech_title || s.title || LEADERSHIP_VOICES_DATA[0].preview,
+          quote: s.quote || LEADERSHIP_VOICES_DATA[0].quote,
+        };
+        return [liveLeader, ...LEADERSHIP_VOICES_DATA.slice(1)];
+      }
+    }
+    return data;
+  }, [cmsData, data]);
 
   const toggleExpand = (id) => {
     setExpandedCards((prev) => ({
@@ -25,12 +49,12 @@ export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA }) {
 
   const displayedCards =
     selectedFilter === 'all'
-      ? data
-      : data.filter((item) => item.id === selectedFilter);
+      ? cardsData
+      : cardsData.filter((item) => item.id === selectedFilter);
 
   return (
     <View style={styles.container}>
-      {/* 1. SECTION HEADER */}
+      
       <View style={styles.headerRow}>
         <View style={styles.titleWithBar}>
           <View style={styles.accentBar} />
@@ -47,7 +71,7 @@ export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA }) {
         </View>
       </View>
 
-      {/* 2. TAB / PILL SWITCHER FOR EASY FILTERING ON MOBILE */}
+      
       <View style={styles.filterBar}>
         <TouchableOpacity
           style={[styles.filterPill, selectedFilter === 'all' && styles.filterPillActive]}
@@ -81,7 +105,7 @@ export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA }) {
         ))}
       </View>
 
-      {/* 3. LIST OF ALL 4 LEADERSHIP CARDS (DYNAMIC FROM COLLECTION) */}
+      
       <View style={styles.cardsStack}>
         {(displayedCards || []).map((card, index) => {
           const isExpanded = !!expandedCards[card.id];
@@ -89,7 +113,7 @@ export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA }) {
 
           return (
             <View key={card.id || index} style={styles.card}>
-              {/* Top Row: Portrait + Badge + Title */}
+              
               <View style={styles.cardHeaderRow}>
                 <View style={styles.portraitWrap}>
                   {card.image ? (
@@ -129,12 +153,12 @@ export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA }) {
 
               <View style={styles.divider} />
 
-              {/* Salutation if present */}
+              
               {card.salutation ? (
                 <Text style={styles.salutationText}>{card.salutation}</Text>
               ) : null}
 
-              {/* Message Body with Read More / Collapse */}
+              
               <View style={styles.messageContainer}>
                 <Text
                   style={styles.messageText}
@@ -161,7 +185,7 @@ export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA }) {
                 )}
               </View>
 
-              {/* Signature block if present */}
+              
               {card.signature && isExpanded ? (
                 <View style={styles.signatureBlock}>
                   <Text style={styles.signatureText}>{card.signature}</Text>
@@ -169,7 +193,7 @@ export default function LeadershipVoices({ data = LEADERSHIP_VOICES_DATA }) {
                 </View>
               ) : null}
 
-              {/* Footer: Official Authority Row */}
+              
               <View style={styles.footerRow}>
                 <View style={styles.footerIconWrap}>
                   <Ionicons name={card.icon || 'ribbon-outline'} size={18} color={COLORS.primary} />

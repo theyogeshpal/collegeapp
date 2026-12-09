@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,11 +11,13 @@ import {
   StatusBar,
   Dimensions,
   Image,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MY_STORIES_LIST } from '../constants/storiesData';
+import { feedApi } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -28,11 +30,40 @@ export default function MyStoriesScreen() {
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [myStories, setMyStories] = useState(MY_STORIES_LIST);
+  const [myStories, setMyStories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+
+  const fetchMyStories = async () => {
+    try {
+      const res = await feedApi.getMyStories();
+      const data = res?.data || res || [];
+      const list = Array.isArray(data) ? data : (data.data || []);
+      const formatted = list.map((item) => ({
+        id: item.id,
+        title: item.title || 'Untitled Story',
+        summary: item.body ? item.body.substring(0, 120) + (item.body.length > 120 ? '...' : '') : '',
+        date: item.created_at ? new Date(item.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '',
+        status: item.status === 1 || item.status === 'published' ? 'Published' : (item.status === 0 || item.status === 'pending' ? 'Pending' : 'Draft'),
+        image: (typeof item.thumbnail === 'string' && item.thumbnail.startsWith('http')) ? { uri: item.thumbnail } : null,
+      }));
+      setMyStories(formatted);
+    } catch (err) {
+      console.warn('Failed to load my stories:', err);
+      setMyStories([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMyStories();
+  }, []);
 
   const filteredStories = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -51,9 +82,14 @@ export default function MyStoriesScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
-            setMyStories((prev) => prev.filter((s) => s.id !== item.id));
-            Alert.alert('Deleted', `"${item.title}" has been deleted.`);
+          onPress: async () => {
+            try {
+              await feedApi.deleteStory(item.id);
+              setMyStories((prev) => prev.filter((s) => s.id !== item.id));
+              Alert.alert('Deleted', `"${item.title}" has been deleted.`);
+            } catch (err) {
+              Alert.alert('Error', 'Failed to delete story. Please try again.');
+            }
           },
         },
       ]
@@ -81,7 +117,7 @@ export default function MyStoriesScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -109,12 +145,22 @@ export default function MyStoriesScreen() {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchMyStories();
+            }}
+            colors={['#0B3B82']}
+          />
+        }
       >
-        {/* Page Title Row */}
+        
         <View style={styles.pageHeaderRow}>
           <View>
             <Text style={styles.pageTitle}>My Story</Text>
-            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/stories/list</Text>
+            <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/stories/list</Text>
           </View>
 
           <TouchableOpacity
@@ -127,11 +173,11 @@ export default function MyStoriesScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Card Container */}
+        
         <View style={styles.cardContainer}>
-          {/* Controls Bar: Search & Show Entries */}
+          
           <View style={styles.controlsRow}>
-            {/* Search Input ('Search news' placeholder as per web) */}
+            
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
               <TextInput
@@ -148,7 +194,7 @@ export default function MyStoriesScreen() {
               )}
             </View>
 
-            {/* Entries Dropdown */}
+            
             <View style={styles.entriesWrapper}>
               <Text style={styles.entriesLabel}>Show</Text>
               <TouchableOpacity
@@ -163,7 +209,7 @@ export default function MyStoriesScreen() {
             </View>
           </View>
 
-          {/* Entries Dropdown Popover */}
+          
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
@@ -191,7 +237,7 @@ export default function MyStoriesScreen() {
             </View>
           )}
 
-          {/* View Mode Switcher Pill */}
+          
           <View style={styles.viewToggleContainer}>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
@@ -236,8 +282,13 @@ export default function MyStoriesScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* DUAL VIEW: CARDS OR HORIZONTAL TABLE */}
-          {viewMode === 'cards' ? (
+          
+          {loading && !refreshing ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color="#0B3B82" />
+              <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13, fontWeight: '500' }}>Loading your stories...</Text>
+            </View>
+          ) : viewMode === 'cards' ? (
             <View style={styles.cardsListContainer}>
               {filteredStories.length === 0 ? (
                 <View style={styles.emptyCardState}>
@@ -305,13 +356,13 @@ export default function MyStoriesScreen() {
             </View>
           ) : (
             <>
-              {/* Scroll Hint Badge */}
+              
               <View style={styles.scrollHintBadge}>
                 <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
                 <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
               </View>
 
-              {/* Horizontal Scrollable Table Container */}
+              
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={true}
@@ -319,7 +370,7 @@ export default function MyStoriesScreen() {
                 contentContainerStyle={styles.horizontalTableScroll}
               >
                 <View style={styles.tableInnerWrapper}>
-                  {/* Table Header Row: Image | Title | Status | Action */}
+                  
                   <View style={styles.tableHeaderRow}>
                     <Text style={[styles.tableHeaderCell, { width: 80, textAlign: 'center' }]}>Image</Text>
                     <Text style={[styles.tableHeaderCell, { width: 220 }]}>Title</Text>
@@ -327,7 +378,7 @@ export default function MyStoriesScreen() {
                     <Text style={[styles.tableHeaderCell, { width: 120, textAlign: 'center' }]}>Action</Text>
                   </View>
 
-                  {/* Table Body */}
+                  
                   {filteredStories.length === 0 ? (
                     <View style={styles.emptyTableStateRow}>
                       <Text style={styles.emptyTableText}>No data available in table</Text>
@@ -341,7 +392,7 @@ export default function MyStoriesScreen() {
                           index % 2 === 1 && styles.tableDataRowEven,
                         ]}
                       >
-                        {/* Image Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 80, alignItems: 'center' }]}>
                           {item.image ? (
                             <Image source={item.image} style={styles.tableThumbImg} resizeMode="cover" />
@@ -352,21 +403,21 @@ export default function MyStoriesScreen() {
                           )}
                         </View>
 
-                        {/* Title Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 220 }]}>
                           <Text style={styles.tableTitleText} numberOfLines={2}>
                             {item.title}
                           </Text>
                         </View>
 
-                        {/* Status Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 110, alignItems: 'center' }]}>
                           <View style={styles.statusPublishedBadge}>
                             <Text style={styles.statusPublishedText}>{item.status}</Text>
                           </View>
                         </View>
 
-                        {/* Action Column: Edit & Delete Icons */}
+                        
                         <View style={[styles.tableDataCell, { width: 120, flexDirection: 'row', justifyContent: 'center', gap: 8 }]}>
                           <TouchableOpacity
                             style={[styles.tableActionIconBtn, { backgroundColor: '#F8FAFC' }]}
@@ -392,7 +443,7 @@ export default function MyStoriesScreen() {
             </>
           )}
 
-          {/* Table Footer: Showing entries & Pagination */}
+          
           <View style={styles.tableFooterRow}>
             <Text style={styles.showingEntriesText}>
               Showing {filteredStories.length === 0 ? 0 : 1} to{' '}

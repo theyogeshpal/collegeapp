@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,17 +6,16 @@ import {
   ScrollView,
   TouchableOpacity,
   Dimensions,
-  Alert,
   Platform,
   RefreshControl,
+  TextInput,
+  StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { ADMIN_DASHBOARD_METRICS } from '../../constants/adminData';
 import { useAuth } from '../../context/AuthContext';
+import { adminDashboardApi } from '../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -24,38 +23,140 @@ export default function AdminDashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [refreshing, setRefreshing] = useState(false);
 
-  const onRefresh = () => {
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
+  );
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const [metrics, setMetrics] = useState({
+    total_alumni: 0,
+    current_members: 0,
+    upcoming_events: 0,
+    members_this_month: 0,
+    transaction_this_month: '0.00',
+  });
+
+  const [pendingList, setPendingList] = useState([
+    { key: 'event', name: 'Event', pendingCount: 0, route: '/admin/event-pending' },
+    { key: 'share_opportunities', name: 'Share Opportunities', pendingCount: 0, route: '/admin/opportunity-pending' },
+    { key: 'story', name: 'Story', pendingCount: 0, route: '/admin/story-pending' },
+    { key: 'be_mentor', name: 'Be a Mentor', pendingCount: 0, route: '/admin/mentor-pending' },
+    { key: 'book_guest_house', name: 'Book the Guest House', pendingCount: 0, route: '/admin/guest-house-pending' },
+    { key: 'alumni_talk', name: 'Alumni Talk', pendingCount: 0, route: '/admin/guest-lecture-pending' },
+    { key: 'share_achievement', name: 'Share Achievement', pendingCount: 0, route: '/admin/share-achievement-pending' },
+    { key: 'visit_campus', name: 'Visit the Campus', pendingCount: 0, route: '/admin/visit-campus-pending' },
+    { key: 'alumni', name: 'Alumni', pendingCount: 0, route: '/admin/manage-alumni-pending' },
+    { key: 'transcript', name: 'Transcript', pendingCount: 0, route: '/admin/transcript-pending' },
+  ]);
+
+  const [paymentSummary, setPaymentSummary] = useState({
+    days: [],
+    amounts: [],
+  });
+
+  const [eventTicketSummary, setEventTicketSummary] = useState({
+    labels: ['Alumni Get Together'],
+    counts: [1],
+  });
+
+  const [latestTransactions, setLatestTransactions] = useState([]);
+  const [txnSearch, setTxnSearch] = useState('');
+
+  // Fetch Live Telemetry from Backend
+  const loadDashboardData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await adminDashboardApi.getDashboardStats();
+      if (res?.success && res.data) {
+        if (res.data.metrics) {
+          setMetrics(res.data.metrics);
+        }
+        if (Array.isArray(res.data.pending_list) && res.data.pending_list.length > 0) {
+          setPendingList(res.data.pending_list);
+        }
+        if (res.data.payment_summary) {
+          setPaymentSummary(res.data.payment_summary);
+        }
+        if (res.data.event_ticket_summary) {
+          setEventTicketSummary(res.data.event_ticket_summary);
+        }
+        if (Array.isArray(res.data.latest_transactions)) {
+          setLatestTransactions(res.data.latest_transactions);
+        }
+      }
+    } catch (err) {
+      console.warn('[AdminDashboard] Fetch error:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
+
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 800);
+    await loadDashboardData();
+    setRefreshing(false);
   };
+
+  // Filtered Transactions
+  const filteredTransactions = useMemo(() => {
+    if (!txnSearch.trim()) return latestTransactions;
+    const q = txnSearch.toLowerCase().trim();
+    return latestTransactions.filter(
+      (tx) =>
+        (tx.name && tx.name.toLowerCase().includes(q)) ||
+        (tx.purpose && tx.purpose.toLowerCase().includes(q)) ||
+        (tx.transaction_id && tx.transaction_id.toLowerCase().includes(q)) ||
+        (tx.payment_method && tx.payment_method.toLowerCase().includes(q))
+    );
+  }, [latestTransactions, txnSearch]);
+
+  // Max value calculation for Payment Chart
+  const maxPaymentAmount = useMemo(() => {
+    if (!paymentSummary.amounts || paymentSummary.amounts.length === 0) return 20;
+    const maxVal = Math.max(...paymentSummary.amounts);
+    return maxVal > 0 ? Math.ceil(maxVal * 1.25) : 20;
+  }, [paymentSummary.amounts]);
 
   return (
     <View style={styles.screen}>
-      {/* 1. TOP APP BAR */}
-      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent={false} />
+
+      
+      <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/admin');
+            }
+          }}
           activeOpacity={0.7}
         >
           <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
         </TouchableOpacity>
 
         <View style={styles.topBarCenter}>
-          <Text style={styles.topBarTitle}>Admin Dashboard</Text>
+          <Text style={styles.topBarTitle}>Dashboard</Text>
           <Text style={styles.topBarSub}>admin/dashboard</Text>
         </View>
 
         <TouchableOpacity
-          style={styles.homeShortcutButton}
-          onPress={() => router.push('/admin')}
+          style={styles.portalBadge}
+          onPress={() => router.replace('/admin')}
           activeOpacity={0.7}
         >
-          <Ionicons name="home-outline" size={18} color="#FFFFFF" />
+          <Ionicons name="shield-checkmark" size={13} color="#C89933" />
+          <Text style={styles.portalBadgeText}>ADMIN</Text>
         </TouchableOpacity>
       </View>
 
@@ -63,244 +164,301 @@ export default function AdminDashboardScreen() {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0B3B82']} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0B3B82']} />
+        }
       >
-        {/* ========================================================
-            2. HERO SUMMARY BANNER
-            ======================================================== */}
-        <LinearGradient
-          colors={['#071D3F', '#0B3B82', '#1558B0']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroBanner}
+        
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>Dashboard</Text>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.metricsScrollRow}
         >
-          <View style={styles.heroBadgeRow}>
-            <View style={styles.heroPill}>
-              <Ionicons name="shield-checkmark" size={12} color="#C89933" style={{ marginRight: 4 }} />
-              <Text style={styles.heroPillText}>CENTRAL GOVERNANCE</Text>
+          
+          <View style={styles.metricCard}>
+            <View style={styles.metricCardHeader}>
+              <Text style={styles.metricCardTitle}>Total Alumni</Text>
+              <View style={[styles.metricIconWrap, { backgroundColor: '#EFF6FF' }]}>
+                <Ionicons name="people-outline" size={18} color="#0B3B82" />
+              </View>
             </View>
-            <Text style={styles.heroDateText}>
-              {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+            <Text style={styles.metricCardValue}>{metrics.total_alumni ?? 0}</Text>
+          </View>
+
+          
+          <View style={styles.metricCard}>
+            <View style={styles.metricCardHeader}>
+              <Text style={styles.metricCardTitle}>Current Members</Text>
+              <View style={[styles.metricIconWrap, { backgroundColor: '#F0FDF4' }]}>
+                <Ionicons name="school-outline" size={18} color="#16A34A" />
+              </View>
+            </View>
+            <Text style={styles.metricCardValue}>{metrics.current_members ?? 0}</Text>
+          </View>
+
+          
+          <View style={styles.metricCard}>
+            <View style={styles.metricCardHeader}>
+              <Text style={styles.metricCardTitle}>Upcoming Event</Text>
+              <View style={[styles.metricIconWrap, { backgroundColor: '#FEF3C7' }]}>
+                <Ionicons name="calendar-outline" size={18} color="#D97706" />
+              </View>
+            </View>
+            <Text style={styles.metricCardValue}>{metrics.upcoming_events ?? 0}</Text>
+          </View>
+
+          
+          <View style={styles.metricCard}>
+            <View style={styles.metricCardHeader}>
+              <Text style={styles.metricCardTitle}>Member</Text>
+              <View style={[styles.metricIconWrap, { backgroundColor: '#F5F3FF' }]}>
+                <Ionicons name="person-add-outline" size={18} color="#7C3AED" />
+              </View>
+            </View>
+            <Text style={styles.metricCardValue}>{metrics.members_this_month ?? 0}</Text>
+          </View>
+
+          
+          <View style={styles.metricCard}>
+            <View style={styles.metricCardHeader}>
+              <Text style={styles.metricCardTitle}>Transaction</Text>
+              <View style={[styles.metricIconWrap, { backgroundColor: '#ECFDF5' }]}>
+                <Ionicons name="card-outline" size={18} color="#059669" />
+              </View>
+            </View>
+            <Text style={styles.metricCardValue}>{metrics.transaction_this_month ?? '0.00'}</Text>
+          </View>
+        </ScrollView>
+
+        
+        <View style={styles.cardContainer}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.cardHeading}>All Pending List</Text>
+          </View>
+
+          
+          <View style={styles.tableHeaderRow}>
+            <Text style={[styles.tableHeaderCell, { flex: 2 }]}>Name</Text>
+            <Text style={[styles.tableHeaderCell, { flex: 1, textAlign: 'center' }]}>Pending Count</Text>
+            <Text style={[styles.tableHeaderCell, { flex: 1, textAlign: 'center' }]}>View</Text>
+          </View>
+
+          
+          {pendingList.map((item, idx) => (
+            <View
+              key={item.key || idx}
+              style={[
+                styles.tableRow,
+                idx % 2 === 1 && { backgroundColor: '#F8FAFC' },
+                idx === pendingList.length - 1 && { borderBottomWidth: 0 },
+              ]}
+            >
+              <Text style={[styles.tableCellName, { flex: 2 }]}>{item.name}</Text>
+
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <View
+                  style={[
+                    styles.pendingBadge,
+                    item.pendingCount > 0 ? styles.pendingBadgeActive : styles.pendingBadgeZero,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.pendingBadgeText,
+                      item.pendingCount > 0 ? styles.pendingBadgeTextActive : styles.pendingBadgeTextZero,
+                    ]}
+                  >
+                    {item.pendingCount}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <TouchableOpacity
+                  style={styles.viewActionBtn}
+                  onPress={() => router.push(item.route)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="eye-outline" size={17} color="#0B3B82" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        
+        
+        <View style={styles.cardContainer}>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="trending-up-outline" size={16} color="#0B3B82" />
+              <Text style={styles.cardHeading}>Payment Summary</Text>
+            </View>
+            <Text style={styles.chartSubtitleText}>Last 15 Days Collections</Text>
+          </View>
+
+          
+          <View style={styles.chartBody}>
+            
+            <View style={styles.chartYAxis}>
+              <Text style={styles.chartYAxisText}>{maxPaymentAmount}</Text>
+              <Text style={styles.chartYAxisText}>{Math.round(maxPaymentAmount * 0.75)}</Text>
+              <Text style={styles.chartYAxisText}>{Math.round(maxPaymentAmount * 0.5)}</Text>
+              <Text style={styles.chartYAxisText}>{Math.round(maxPaymentAmount * 0.25)}</Text>
+              <Text style={styles.chartYAxisText}>0</Text>
+            </View>
+
+            
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chartBarsScroll}>
+              <View style={styles.chartBarsContainer}>
+                
+                <View style={[styles.chartGridLine, { top: '0%' }]} />
+                <View style={[styles.chartGridLine, { top: '25%' }]} />
+                <View style={[styles.chartGridLine, { top: '50%' }]} />
+                <View style={[styles.chartGridLine, { top: '75%' }]} />
+                <View style={[styles.chartGridLine, { top: '100%' }]} />
+
+                {paymentSummary.days.map((day, idx) => {
+                  const amt = paymentSummary.amounts[idx] ?? 0;
+                  const barHeightRatio = maxPaymentAmount > 0 ? Math.min(amt / maxPaymentAmount, 1) : 0;
+                  const barHeight = Math.max(barHeightRatio * 110, amt > 0 ? 8 : 2);
+
+                  return (
+                    <View key={day + idx} style={styles.barColumn}>
+                      {amt > 0 && (
+                        <Text style={styles.barValueLabel}>₹{amt}</Text>
+                      )}
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            {
+                              height: barHeight,
+                              backgroundColor: amt > 0 ? '#0B3B82' : '#CBD5E1',
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.barDayText}>{day}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+
+        
+        <View style={styles.cardContainer}>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="pie-chart-outline" size={16} color="#0B3B82" />
+              <Text style={styles.cardHeading}>Event Ticket Summary</Text>
+            </View>
+          </View>
+
+          <View style={styles.eventTicketChartBody}>
+            
+            <View style={styles.donutCircle}>
+              <View style={styles.donutHole}>
+                <Text style={styles.donutPercentageText}>100.0%</Text>
+              </View>
+            </View>
+
+            
+            <View style={styles.donutLegendContainer}>
+              {eventTicketSummary.labels.map((label, idx) => (
+                <View key={label + idx} style={styles.donutLegendItem}>
+                  <View style={[styles.donutLegendDot, { backgroundColor: '#0284C7' }]} />
+                  <Text style={styles.donutLegendText}>{label}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        
+        <View style={styles.cardContainer}>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="receipt-outline" size={16} color="#0B3B82" />
+              <Text style={styles.cardHeading}>Latest Transaction Summary</Text>
+            </View>
+          </View>
+
+          
+          <View style={styles.searchBarBox}>
+            <Ionicons name="search-outline" size={16} color="#64748B" style={{ marginRight: 8 }} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search transaction..."
+              placeholderTextColor="#94A3B8"
+              value={txnSearch}
+              onChangeText={setTxnSearch}
+            />
+            {txnSearch.length > 0 && (
+              <TouchableOpacity onPress={() => setTxnSearch('')}>
+                <Ionicons name="close-circle" size={16} color="#94A3B8" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          
+          <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ marginTop: 8 }}>
+            <View style={styles.transactionTable}>
+              
+              <View style={styles.transactionHeaderRow}>
+                <Text style={[styles.txnHeaderCell, { width: 130 }]}>Name</Text>
+                <Text style={[styles.txnHeaderCell, { width: 140 }]}>Purpose</Text>
+                <Text style={[styles.txnHeaderCell, { width: 140 }]}>Transaction ID</Text>
+                <Text style={[styles.txnHeaderCell, { width: 130 }]}>Payment Method</Text>
+                <Text style={[styles.txnHeaderCell, { width: 150 }]}>Date and Time</Text>
+                <Text style={[styles.txnHeaderCell, { width: 100, textAlign: 'right' }]}>Amount</Text>
+              </View>
+
+              
+              {filteredTransactions.length === 0 ? (
+                <View style={styles.emptyTableBox}>
+                  <Text style={styles.emptyTableText}>No data available in table</Text>
+                </View>
+              ) : (
+                filteredTransactions.map((tx, idx) => (
+                  <View
+                    key={tx.id || idx}
+                    style={[
+                      styles.txnRow,
+                      idx % 2 === 1 && { backgroundColor: '#F8FAFC' },
+                    ]}
+                  >
+                    <Text style={[styles.txnCell, { width: 130, fontWeight: '600' }]}>{tx.name}</Text>
+                    <Text style={[styles.txnCell, { width: 140 }]}>{tx.purpose}</Text>
+                    <Text style={[styles.txnCell, { width: 140, fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace', fontSize: 11.5 }]}>
+                      {tx.transaction_id}
+                    </Text>
+                    <Text style={[styles.txnCell, { width: 130 }]}>{tx.payment_method}</Text>
+                    <Text style={[styles.txnCell, { width: 150, color: '#64748B', fontSize: 11.5 }]}>{tx.date_time}</Text>
+                    <Text style={[styles.txnCell, { width: 100, textAlign: 'right', fontWeight: '700', color: '#0B3B82' }]}>
+                      ₹{tx.amount}
+                    </Text>
+                  </View>
+                ))
+              )}
+            </View>
+          </ScrollView>
+
+          
+          <View style={styles.tableFooterRow}>
+            <Text style={styles.tableFooterText}>
+              Showing {filteredTransactions.length} of {latestTransactions.length} entries
             </Text>
           </View>
-
-          <Text style={styles.heroTitle}>Directorate Overview</Text>
-          <Text style={styles.heroSubtitle}>
-            Real-time telemetry, membership trends, and pending university clearance queues.
-          </Text>
-        </LinearGradient>
-
-        {/* ========================================================
-            3. KEY METRICS GRID (Total Alumni, Members, Events, Transactions)
-            ======================================================== */}
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionHeaderTitle}>Key Metrics</Text>
-          <View style={styles.statsGrid}>
-            <View style={styles.statBox}>
-              <View style={[styles.statIconCircle, { backgroundColor: '#E0F2FE' }]}>
-                <Ionicons name="people" size={20} color="#0284C7" />
-              </View>
-              <Text style={styles.statValueText}>{ADMIN_DASHBOARD_METRICS.totalAlumni}</Text>
-              <Text style={styles.statLabelText}>Total Alumni</Text>
-            </View>
-
-            <View style={styles.statBox}>
-              <View style={[styles.statIconCircle, { backgroundColor: '#DCFCE7' }]}>
-                <Ionicons name="card" size={20} color="#16A34A" />
-              </View>
-              <Text style={styles.statValueText}>{ADMIN_DASHBOARD_METRICS.currentMembers}</Text>
-              <Text style={styles.statLabelText}>Active Members</Text>
-            </View>
-
-            <View style={styles.statBox}>
-              <View style={[styles.statIconCircle, { backgroundColor: '#FEF3C7' }]}>
-                <Ionicons name="calendar" size={20} color="#D97706" />
-              </View>
-              <Text style={styles.statValueText}>{ADMIN_DASHBOARD_METRICS.upcomingEvents}</Text>
-              <Text style={styles.statLabelText}>Upcoming Events</Text>
-            </View>
-
-            <View style={styles.statBox}>
-              <View style={[styles.statIconCircle, { backgroundColor: '#F3E8FF' }]}>
-                <Ionicons name="wallet" size={20} color="#9333EA" />
-              </View>
-              <Text style={[styles.statValueText, { fontSize: 17 }]}>
-                {ADMIN_DASHBOARD_METRICS.monthlyTransactions}
-              </Text>
-              <Text style={styles.statLabelText}>Monthly Collections</Text>
-            </View>
-          </View>
         </View>
 
-        {/* ========================================================
-            4. PENDING APPROVAL QUEUE (Synced with DashboardController.php)
-            ======================================================== */}
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionHeaderTitle}>Pending Approval Queues</Text>
-          <View style={styles.pendingCard}>
-            <TouchableOpacity
-              style={styles.pendingItemRow}
-              onPress={() => router.push('/admin/manage-alumni-pending')}
-              activeOpacity={0.7}
-            >
-              <View style={styles.pendingItemLeft}>
-                <View style={[styles.pendingDot, { backgroundColor: '#EF4444' }]} />
-                <View>
-                  <Text style={styles.pendingItemTitle}>Alumni Registrations</Text>
-                  <Text style={styles.pendingItemSub}>Requires ID & degree verification</Text>
-                </View>
-              </View>
-              <View style={styles.pendingBadgePill}>
-                <Text style={styles.pendingBadgeText}>
-                  {ADMIN_DASHBOARD_METRICS.pendingApprovals.alumni} Pending
-                </Text>
-                <Ionicons name="chevron-forward" size={13} color="#DC2626" />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.pendingItemRow}
-              onPress={() => Alert.alert('Guest House Bookings', '5 guest house booking requests awaiting room allocation.')}
-              activeOpacity={0.7}
-            >
-              <View style={styles.pendingItemLeft}>
-                <View style={[styles.pendingDot, { backgroundColor: '#F59E0B' }]} />
-                <View>
-                  <Text style={styles.pendingItemTitle}>Guest House Bookings</Text>
-                  <Text style={styles.pendingItemSub}>Bharsar & Ranichauri VIP suites</Text>
-                </View>
-              </View>
-              <View style={[styles.pendingBadgePill, { backgroundColor: '#FEF3C7' }]}>
-                <Text style={[styles.pendingBadgeText, { color: '#D97706' }]}>
-                  {ADMIN_DASHBOARD_METRICS.pendingApprovals.guestHouse} Pending
-                </Text>
-                <Ionicons name="chevron-forward" size={13} color="#D97706" />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.pendingItemRow}
-              onPress={() => Alert.alert('Transcript Requests', '8 transcript issuance requests ready for registrar dispatch.')}
-              activeOpacity={0.7}
-            >
-              <View style={styles.pendingItemLeft}>
-                <View style={[styles.pendingDot, { backgroundColor: '#3B82F6' }]} />
-                <View>
-                  <Text style={styles.pendingItemTitle}>Official Transcripts</Text>
-                  <Text style={styles.pendingItemSub}>Registrar digital verification</Text>
-                </View>
-              </View>
-              <View style={[styles.pendingBadgePill, { backgroundColor: '#EFF6FF' }]}>
-                <Text style={[styles.pendingBadgeText, { color: '#2563EB' }]}>
-                  {ADMIN_DASHBOARD_METRICS.pendingApprovals.transcripts} Pending
-                </Text>
-                <Ionicons name="chevron-forward" size={13} color="#2563EB" />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.pendingItemRow}
-              onPress={() => router.push('/share-opportunities')}
-              activeOpacity={0.7}
-            >
-              <View style={styles.pendingItemLeft}>
-                <View style={[styles.pendingDot, { backgroundColor: '#10B981' }]} />
-                <View>
-                  <Text style={styles.pendingItemTitle}>Share Opportunities</Text>
-                  <Text style={styles.pendingItemSub}>Placement & internship postings</Text>
-                </View>
-              </View>
-              <View style={[styles.pendingBadgePill, { backgroundColor: '#ECFDF5' }]}>
-                <Text style={[styles.pendingBadgeText, { color: '#059669' }]}>
-                  {ADMIN_DASHBOARD_METRICS.pendingApprovals.opportunities} Pending
-                </Text>
-                <Ionicons name="chevron-forward" size={13} color="#059669" />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.pendingItemRow}
-              onPress={() => router.push('/admin/mentor-pending')}
-              activeOpacity={0.7}
-            >
-              <View style={styles.pendingItemLeft}>
-                <View style={[styles.pendingDot, { backgroundColor: '#8B5CF6' }]} />
-                <View>
-                  <Text style={styles.pendingItemTitle}>Be a Mentor</Text>
-                  <Text style={styles.pendingItemSub}>Alumni mentorship applications</Text>
-                </View>
-              </View>
-              <View style={[styles.pendingBadgePill, { backgroundColor: '#F3E8FF' }]}>
-                <Text style={[styles.pendingBadgeText, { color: '#7C3AED' }]}>
-                  Review
-                </Text>
-                <Ionicons name="chevron-forward" size={13} color="#7C3AED" />
-              </View>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* ========================================================
-            5. DIRECT ADMINISTRATIVE SHORTCUTS
-            ======================================================== */}
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionHeaderTitle}>Administrative Quick Shortcuts</Text>
-          <View style={styles.shortcutsGrid}>
-            <TouchableOpacity
-              style={styles.shortcutBtn}
-              onPress={() => router.push('/admin/manage-alumni')}
-              activeOpacity={0.75}
-            >
-              <Ionicons name="people" size={20} color="#0B3B82" />
-              <Text style={styles.shortcutBtnText}>Manage Alumni</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.shortcutBtn}
-              onPress={() => router.push('/alumni-nearby')}
-              activeOpacity={0.75}
-            >
-              <Ionicons name="location" size={20} color="#0B3B82" />
-              <Text style={styles.shortcutBtnText}>Nearby Map</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.shortcutBtn}
-              onPress={() => router.push('/share-opportunities')}
-              activeOpacity={0.75}
-            >
-              <Ionicons name="briefcase" size={20} color="#0B3B82" />
-              <Text style={styles.shortcutBtnText}>Opportunities</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.shortcutBtn}
-              onPress={() => router.push('/admin/recruit-campus')}
-              activeOpacity={0.75}
-            >
-              <Ionicons name="reader" size={20} color="#0B3B82" />
-              <Text style={styles.shortcutBtnText}>Recruit Campus</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.shortcutBtn}
-              onPress={() => router.push('/admin/csr-fundraising-verticals')}
-              activeOpacity={0.75}
-            >
-              <Ionicons name="leaf" size={20} color="#059669" />
-              <Text style={styles.shortcutBtnText}>CSR Verticals</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.shortcutBtn}
-              onPress={() => router.push('/admin')}
-              activeOpacity={0.75}
-            >
-              <Ionicons name="chatbubbles" size={20} color="#0B3B82" />
-              <Text style={styles.shortcutBtnText}>Admin Feed</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <View style={{ height: 30 }} />
       </ScrollView>
     </View>
   );
@@ -309,7 +467,7 @@ export default function AdminDashboardScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F8FAFC',
   },
   topBar: {
     backgroundColor: '#071D3F',
@@ -318,205 +476,408 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingBottom: 14,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.25,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
   },
   backButton: {
     width: 38,
     height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   topBarCenter: {
+    flex: 1,
     alignItems: 'center',
+    marginHorizontal: 10,
   },
   topBarTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 16.5,
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.3,
   },
   topBarSub: {
     fontSize: 11,
-    color: '#93C5FD',
+    color: '#94A3B8',
     marginTop: 1,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
-  homeShortcutButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  portalBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: 'rgba(200, 153, 51, 0.18)',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#C89933',
+    gap: 4,
   },
-
+  portalBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#C89933',
+  },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
-    gap: 16,
+    paddingHorizontal: 14,
+    paddingTop: 14,
   },
-
-  // HERO BANNER
-  heroBanner: {
-    borderRadius: 20,
-    padding: 20,
+  sectionHeaderRow: {
+    marginBottom: 10,
+    marginTop: 2,
   },
-  heroBadgeRow: {
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  metricsScrollRow: {
+    paddingRight: 10,
+    gap: 10,
+    marginBottom: 14,
+  },
+  metricCard: {
+    width: 150,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.05,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 },
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  metricCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 8,
   },
-  heroPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  heroPillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#F8FAFC',
-    letterSpacing: 0.5,
-  },
-  heroDateText: {
+  metricCardTitle: {
     fontSize: 11.5,
-    color: '#E0E7FF',
-    fontWeight: '500',
+    fontWeight: '600',
+    color: '#64748B',
+    flex: 1,
   },
-  heroTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginTop: 4,
-  },
-  heroSubtitle: {
-    fontSize: 12.5,
-    color: '#E0E7FF',
-    lineHeight: 18,
-    marginTop: 4,
-  },
-
-  // SECTION BLOCKS
-  sectionBlock: {
-    gap: 10,
-  },
-  sectionHeaderTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginLeft: 2,
-  },
-
-  // STATS GRID
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  statBox: {
-    width: (SCREEN_WIDTH - 44) / 2,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  statIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  metricIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
   },
-  statValueText: {
-    fontSize: 20,
+  metricCardValue: {
+    fontSize: 19,
     fontWeight: '800',
     color: '#0F172A',
   },
-  statLabelText: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-
-  // PENDING SECTION
-  pendingCard: {
+  cardContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 10,
     padding: 14,
+    marginBottom: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.04,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 },
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
   },
-  pendingItemRow: {
+  cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 11,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
+    borderBottomColor: '#F1F5F9',
+    marginBottom: 10,
   },
-  pendingItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  pendingDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 12,
-  },
-  pendingItemTitle: {
-    fontSize: 13.5,
+  cardHeading: {
+    fontSize: 15,
     fontWeight: '700',
     color: '#0F172A',
   },
-  pendingItemSub: {
+  chartSubtitleText: {
     fontSize: 11,
     color: '#64748B',
-    marginTop: 1,
   },
-  pendingBadgePill: {
+  tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEE2E2',
+    backgroundColor: '#F8FAFC',
+    paddingVertical: 10,
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    gap: 4,
+    borderRadius: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  tableHeaderCell: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  tableCellName: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#1E293B',
+  },
+  pendingBadge: {
+    minWidth: 26,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pendingBadgeActive: {
+    backgroundColor: '#FEE2E2',
+  },
+  pendingBadgeZero: {
+    backgroundColor: '#F1F5F9',
   },
   pendingBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
+  },
+  pendingBadgeTextActive: {
     color: '#DC2626',
   },
-
-  // SHORTCUTS
-  shortcutsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
+  pendingBadgeTextZero: {
+    color: '#64748B',
   },
-  shortcutBtn: {
-    width: (SCREEN_WIDTH - 42) / 2,
+  viewActionBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  // Charts
+  chartBody: {
+    flexDirection: 'row',
+    height: 160,
+    paddingTop: 10,
+  },
+  chartYAxis: {
+    width: 26,
+    height: 125,
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    paddingRight: 4,
+  },
+  chartYAxisText: {
+    fontSize: 9.5,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  chartBarsScroll: {
+    flex: 1,
+    marginLeft: 6,
+  },
+  chartBarsContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    height: 135,
+    paddingRight: 10,
+    position: 'relative',
+  },
+  chartGridLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: '#F1F5F9',
+  },
+  barColumn: {
+    width: 44,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    height: 135,
+    marginRight: 6,
+  },
+  barTrack: {
+    width: 14,
+    height: 110,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  barFill: {
+    width: 14,
+    borderRadius: 3,
+  },
+  barValueLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#0B3B82',
+    marginBottom: 2,
+  },
+  barDayText: {
+    fontSize: 9.5,
+    color: '#64748B',
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  // Event Ticket Donut
+  eventTicketChartBody: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+  },
+  donutCircle: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: '#0284C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0284C7',
+        shadowOpacity: 0.3,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 3 },
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
+  },
+  donutHole: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donutPercentageText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0284C7',
+  },
+  donutLegendContainer: {
+    marginTop: 14,
+    alignItems: 'center',
+  },
+  donutLegendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 12,
+    gap: 6,
+  },
+  donutLegendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  donutLegendText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  // Transaction Table
+  searchBarBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 8,
   },
-  shortcutBtnText: {
-    fontSize: 12.5,
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: '#0F172A',
+    padding: 0,
+  },
+  transactionTable: {
+    minWidth: 790,
+  },
+  transactionHeaderRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F8FAFC',
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+  },
+  txnHeaderCell: {
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#071D3F',
+    color: '#475569',
+  },
+  txnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  txnCell: {
+    fontSize: 12,
+    color: '#1E293B',
+  },
+  emptyTableBox: {
+    paddingVertical: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTableText: {
+    fontSize: 12.5,
+    color: '#94A3B8',
+    fontStyle: 'italic',
+  },
+  tableFooterRow: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  tableFooterText: {
+    fontSize: 11,
+    color: '#64748B',
   },
 });

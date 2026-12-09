@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,10 +11,13 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { UNIVERSITY_INFO } from '../../constants/mockData';
+import { adminDashboardApi, alumniApi } from '../../services/api';
+import { LIVE_ALUMNI_DIRECTORY_RECORDS } from '../../constants/directoryData';
 import {
   NOTABLE_ALUMNI_DATA,
   SHINING_ALUMNI_DATA,
@@ -30,19 +33,180 @@ import AlumniTabsBar from '../../components/alumni/AlumniTabsBar';
 import AlumniCard from '../../components/alumni/AlumniCard';
 import AppHeaderBar from '../../components/common/AppHeaderBar';
 
+const KNOWN_ALUMNI_PHOTOS = {
+  'taru negi': 'https://alumni.nccfdemo.com/storage/uploads/user/9581743231745.jpg',
+  'tarunegi12@gmail.com': 'https://alumni.nccfdemo.com/storage/uploads/user/9581743231745.jpg',
+  'dr.  manuj awasthi': 'https://alumni.nccfdemo.com/storage/uploads/user/2301767369769.jpg',
+  'dr. manuj awasthi': 'https://alumni.nccfdemo.com/storage/uploads/user/2301767369769.jpg',
+  'dr uday bhanu pratap': 'https://alumni.nccfdemo.com/storage/uploads/user/3951743226808.jpg',
+  'dr. pankaj lal': 'https://alumni.nccfdemo.com/storage/uploads/user/2371762508160.jpeg',
+  'pankaj lal': 'https://alumni.nccfdemo.com/storage/uploads/user/2371762508160.jpeg',
+  'ruchin negi': 'https://alumni.nccfdemo.com/storage/uploads/notable_alumni/9701743573236.jpg',
+  'dr. purnita raturi': 'https://alumni.nccfdemo.com/storage/uploads/awards/6161743423753.jpg',
+  'dr purnita raturi': 'https://alumni.nccfdemo.com/storage/uploads/awards/6161743423753.jpg',
+  'dr. baishali mishra': 'https://alumni.nccfdemo.com/storage/uploads/awards/6661743424679.jpg',
+  'baishali mishra': 'https://alumni.nccfdemo.com/storage/uploads/awards/6661743424679.jpg',
+};
+
+const resolveAlumniAvatar = (item) => {
+  const name = item.name?.toLowerCase()?.trim();
+  if (name === 'shivang' || item.email?.toLowerCase().includes('shivang')) {
+    return null;
+  }
+  if (typeof item.badge_url === 'string' && item.badge_url.startsWith('http')) {
+    return { uri: item.badge_url };
+  }
+  if (typeof item.avatar === 'string' && item.avatar.startsWith('http')) {
+    return { uri: item.avatar };
+  }
+  if (typeof item.image === 'string' && item.image.startsWith('http')) {
+    return { uri: item.image };
+  }
+  if (name && KNOWN_ALUMNI_PHOTOS[name]) {
+    return { uri: KNOWN_ALUMNI_PHOTOS[name] };
+  }
+  return null;
+};
+
 export default function AlumniScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [activeTab, setActiveTab] = useState('notable'); // notable | shining | award | global | colleges
+  const [activeTab, setActiveTab] = useState('directory'); // directory | notable | shining | award | global | colleges
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Search filtering
+  const [directoryList, setDirectoryList] = useState(LIVE_ALUMNI_DIRECTORY_RECORDS);
+  const [notableSections, setNotableSections] = useState(NOTABLE_ALUMNI_DATA.sections);
+  const [shiningSections, setShiningSections] = useState(SHINING_ALUMNI_DATA.sections);
+  const [awardSections, setAwardSections] = useState(AWARD_ALUMNI_DATA.sections);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    // Fetch Live Alumni Directory
+    alumniApi.getAlumniDirectory()
+      .then((res) => {
+        if (!isMounted) return;
+        const raw = res?.data || res || [];
+        const items = Array.isArray(raw) ? raw : (raw?.data || []);
+        if (items.length > 0) {
+          const mapped = items.map((al, idx) => ({
+            id: String(al.id || idx),
+            name: al.name || `${al.first_name || ''} ${al.last_name || ''}`.trim() || 'Alumni Member',
+            batch: al.batch_name ? `Batch of ${al.batch_name}` : (al.batch ? `Batch of ${al.batch}` : 'VCSG Alumni'),
+            tag: al.course || al.degree || al.discipline || 'Graduate',
+            description: al.designation ? `${al.designation}${al.company ? ` at ${al.company}` : ''}` : (al.college || 'VCSG UUHF Alumni'),
+            college: al.college || 'College of Horticulture, Bharsar',
+            image: resolveAlumniAvatar(al),
+          }));
+          setDirectoryList(mapped);
+        }
+      })
+      .catch(() => {});
+    adminDashboardApi.getAdminNotableAlumni()
+      .then((res) => {
+        if (!isMounted) return;
+        const raw = res?.data || res || [];
+        const list = Array.isArray(raw) ? raw : (raw?.data || []);
+        if (list.length > 0) {
+          const grouped = {};
+          list.forEach((item, idx) => {
+            const cat = item.type || item.category || 'Distinguished Alumni';
+            if (!grouped[cat]) grouped[cat] = [];
+            grouped[cat].push({
+              id: String(item.id || idx),
+              name: item.name || '',
+              batch: item.batch_name ? `Batch of ${item.batch_name}` : (item.batch || ''),
+              tag: cat,
+              description: item.description || '',
+              image: resolveAlumniAvatar(item),
+              college: item.college || 'VCSG UUHF',
+            });
+          });
+          const sections = Object.keys(grouped).map((cat) => ({
+            category: cat,
+            icon: 'star',
+            featuredCount: `${grouped[cat].length} Featured`,
+            alumni: grouped[cat],
+          }));
+          setNotableSections(sections);
+        }
+      })
+      .catch(() => {});
+
+    adminDashboardApi.getAdminShiningAlumni()
+      .then((res) => {
+        if (!isMounted) return;
+        const raw = res?.data || res || [];
+        const list = Array.isArray(raw) ? raw : (raw?.data || []);
+        if (list.length > 0) {
+          const grouped = {};
+          list.forEach((item, idx) => {
+            const cat = item.type || item.category || 'Young Achievers';
+            if (!grouped[cat]) grouped[cat] = [];
+            grouped[cat].push({
+              id: String(item.id || idx),
+              name: item.name || '',
+              batch: item.batch_name ? `Batch of ${item.batch_name}` : (item.batch || ''),
+              tag: cat,
+              description: item.description || '',
+              image: resolveAlumniAvatar(item),
+              college: item.college || 'VCSG UUHF',
+            });
+          });
+          const sections = Object.keys(grouped).map((cat) => ({
+            category: cat,
+            icon: 'ribbon',
+            featuredCount: `${grouped[cat].length} Featured`,
+            alumni: grouped[cat],
+          }));
+          setShiningSections(sections);
+        }
+      })
+      .catch(() => {});
+
+    adminDashboardApi.getAdminAwards()
+      .then((res) => {
+        if (!isMounted) return;
+        const raw = res?.data || res || [];
+        const list = Array.isArray(raw) ? raw : (raw?.data || []);
+        if (list.length > 0) {
+          const grouped = {};
+          list.forEach((item, idx) => {
+            const cat = item.award_category || item.category || 'National Honors';
+            if (!grouped[cat]) grouped[cat] = [];
+            grouped[cat].push({
+              id: String(item.id || idx),
+              name: item.recipient_name || item.name || '',
+              batch: item.batch_name ? `Batch of ${item.batch_name}` : (item.batch || ''),
+              tag: cat,
+              description: item.citation || item.description || '',
+              image: resolveAlumniAvatar(item),
+              college: item.college || 'VCSG UUHF',
+            });
+          });
+          const sections = Object.keys(grouped).map((cat) => ({
+            category: cat,
+            icon: 'trophy',
+            featuredCount: `${grouped[cat].length} Featured`,
+            alumni: grouped[cat],
+          }));
+          setAwardSections(sections);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const filteredNotable = useMemo(() => {
-    if (!searchQuery.trim()) return NOTABLE_ALUMNI_DATA.sections;
+    if (!searchQuery.trim()) return notableSections;
     const q = searchQuery.toLowerCase();
-    return NOTABLE_ALUMNI_DATA.sections
+    return notableSections
       .map((sec) => ({
         ...sec,
-        alumni: sec.alumni.filter(
+        alumni: (sec.alumni || []).filter(
           (a) =>
             a.name.toLowerCase().includes(q) ||
             a.description.toLowerCase().includes(q) ||
@@ -50,15 +214,28 @@ export default function AlumniScreen() {
         ),
       }))
       .filter((sec) => sec.alumni.length > 0);
-  }, [searchQuery]);
+  }, [searchQuery, notableSections]);
+
+  const filteredDirectory = useMemo(() => {
+    if (!searchQuery.trim()) return directoryList;
+    const q = searchQuery.toLowerCase();
+    return directoryList.filter(
+      (a) =>
+        (a.name || '').toLowerCase().includes(q) ||
+        (a.description || '').toLowerCase().includes(q) ||
+        (a.batch || '').toLowerCase().includes(q) ||
+        (a.tag || '').toLowerCase().includes(q) ||
+        (a.college || '').toLowerCase().includes(q)
+    );
+  }, [searchQuery, directoryList]);
 
   const filteredShining = useMemo(() => {
-    if (!searchQuery.trim()) return SHINING_ALUMNI_DATA.sections;
+    if (!searchQuery.trim()) return shiningSections;
     const q = searchQuery.toLowerCase();
-    return SHINING_ALUMNI_DATA.sections
+    return shiningSections
       .map((sec) => ({
         ...sec,
-        alumni: sec.alumni.filter(
+        alumni: (sec.alumni || []).filter(
           (a) =>
             a.name.toLowerCase().includes(q) ||
             a.description.toLowerCase().includes(q) ||
@@ -66,17 +243,17 @@ export default function AlumniScreen() {
         ),
       }))
       .filter((sec) => sec.alumni.length > 0);
-  }, [searchQuery]);
+  }, [searchQuery, shiningSections]);
 
   return (
     <KeyboardAvoidingView
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* 1. TOP NAVBAR BRANDING - IDENTICAL DESIGN TO HOME */}
+      
       <AppHeaderBar />
 
-      {/* 2. SEARCH BAR */}
+      
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={17} color={COLORS.textMuted} style={styles.searchIcon} />
@@ -95,17 +272,97 @@ export default function AlumniScreen() {
         </View>
       </View>
 
-      {/* 3. HORIZONTAL TABS SWITCHER */}
+      
       <AlumniTabsBar activeTab={activeTab} onSelectTab={setActiveTab} />
 
-      {/* 4. MAIN SCROLLABLE CONTENT */}
+      
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* TAB 1: NOTABLE ALUMNI */}
+        
+        {/* TAB: ALUMNI DIRECTORY */}
+        {activeTab === 'directory' && (
+          <View>
+            <AlumniHeaderHero
+              badge1="VCSG UUHF"
+              badge2="MEMBER DIRECTORY"
+              title="Alumni Directory"
+              subtitle="Connect with graduates, scholars, and professionals across all batches and campuses of Uttarakhand University of Horticulture & Forestry."
+              breadcrumb="Home / Alumni / Directory"
+              rightIcon="people"
+              rightTag="DIRECTORY"
+            />
+
+            {/* Direct Action Banner to Dedicated Directory with Filters & Table View */}
+            <View style={styles.directoryBannerCard}>
+              <View style={styles.directoryBannerInfo}>
+                <Ionicons name="search" size={20} color="#0B3B82" />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.directoryBannerTitle}>Advanced Directory & Filters</Text>
+                  <Text style={styles.directoryBannerSubtitle}>
+                    Filter by passing year, discipline, department, or view tabular layout.
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.directoryBannerBtn}
+                onPress={() => router.push('/alumni-directory')}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.directoryBannerBtnText}>Open Full Directory Screen</Text>
+                <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.sectionWrap}>
+              <View style={styles.categoryBlock}>
+                <View style={styles.categoryHeaderRow}>
+                  <View style={styles.categoryTitleRow}>
+                    <Ionicons name="people" size={16} color="#0B3B82" />
+                    <Text style={styles.categoryTitleText}>
+                      {searchQuery
+                        ? `Search Results (${filteredDirectory.length})`
+                        : `All Verified Members (${filteredDirectory.length})`}
+                    </Text>
+                  </View>
+                  <View style={styles.featuredBadge}>
+                    <Ionicons name="checkmark-circle" size={12} color="#059669" />
+                    <Text style={[styles.featuredBadgeText, { color: '#059669' }]}>Directory</Text>
+                  </View>
+                </View>
+
+                {filteredDirectory.length === 0 ? (
+                  <View style={styles.emptyStateBox}>
+                    <Ionicons name="search-outline" size={32} color="#94A3B8" />
+                    <Text style={styles.emptyStateTitle}>No Members Found</Text>
+                    <Text style={styles.emptyStateSubtitle}>
+                      No alumni matched "{searchQuery}". Try a different keyword or clear search.
+                    </Text>
+                  </View>
+                ) : (
+                  filteredDirectory.map((alum) => (
+                    <AlumniCard
+                      key={alum.id}
+                      alumnus={{
+                        id: alum.id,
+                        name: alum.name,
+                        batch: alum.batch,
+                        tag: alum.tag || 'Graduate',
+                        description: alum.description || alum.college || 'VCSG UUHF Alumni',
+                        college: alum.college,
+                        image: alum.image || (alum.avatar ? (typeof alum.avatar === 'string' ? { uri: alum.avatar } : alum.avatar) : null),
+                      }}
+                    />
+                  ))
+                )}
+              </View>
+            </View>
+          </View>
+        )}
+
         {activeTab === 'notable' && (
           <View>
             <AlumniHeaderHero
@@ -121,7 +378,7 @@ export default function AlumniScreen() {
             <View style={styles.sectionWrap}>
               {filteredNotable.map((sec, secIdx) => (
                 <View key={secIdx} style={styles.categoryBlock}>
-                  {/* Category Header Row matching Screenshot 2 */}
+                  
                   <View style={styles.categoryHeaderRow}>
                     <View style={styles.categoryTitleRow}>
                       <Ionicons name="star" size={15} color="#F59E0B" />
@@ -133,7 +390,7 @@ export default function AlumniScreen() {
                     </View>
                   </View>
 
-                  {/* Alumni Cards */}
+                  
                   {sec.alumni.map((alum) => (
                     <AlumniCard key={alum.id} alumnus={alum} />
                   ))}
@@ -143,7 +400,7 @@ export default function AlumniScreen() {
           </View>
         )}
 
-        {/* TAB 2: SHINING ALUMNI */}
+        
         {activeTab === 'shining' && (
           <View>
             <AlumniHeaderHero
@@ -159,7 +416,7 @@ export default function AlumniScreen() {
             <View style={styles.sectionWrap}>
               {filteredShining.map((sec, secIdx) => (
                 <View key={secIdx} style={styles.categoryBlock}>
-                  {/* Category Header Row matching Screenshot 3 */}
+                  
                   <View style={styles.categoryHeaderRow}>
                     <View style={styles.categoryTitleRow}>
                       <Ionicons name="flash" size={15} color="#D97706" />
@@ -171,7 +428,7 @@ export default function AlumniScreen() {
                     </View>
                   </View>
 
-                  {/* Alumni Cards */}
+                  
                   {sec.alumni.map((alum) => (
                     <AlumniCard key={alum.id} alumnus={alum} />
                   ))}
@@ -181,7 +438,7 @@ export default function AlumniScreen() {
           </View>
         )}
 
-        {/* TAB 3: AWARD ALUMNI */}
+        
         {activeTab === 'award' && (
           <View>
             <AlumniHeaderHero
@@ -195,9 +452,9 @@ export default function AlumniScreen() {
             />
 
             <View style={styles.sectionWrap}>
-              {AWARD_ALUMNI_DATA.sections.map((sec, secIdx) => (
+              {awardSections.map((sec, secIdx) => (
                 <View key={secIdx} style={styles.categoryBlock}>
-                  {/* Award Header Row: flex: 1 with flexShrink badge to prevent overflow */}
+                  
                   <View style={styles.awardHeaderRow}>
                     <View style={styles.awardTitleRow}>
                       <Ionicons name="ribbon" size={17} color="#D97706" style={{ marginTop: 1.5 }} />
@@ -220,7 +477,7 @@ export default function AlumniScreen() {
           </View>
         )}
 
-        {/* TAB 4: AROUND THE WORLD */}
+        
         {activeTab === 'global' && (
           <View>
             <AlumniHeaderHero
@@ -234,7 +491,7 @@ export default function AlumniScreen() {
             />
 
             <View style={styles.sectionWrap}>
-              {/* 4 Stat Cards Grid (Matching Website) */}
+              
               <View style={styles.statsGrid}>
                 {(GLOBAL_ALUMNI_DATA.stats || []).map((st) => (
                   <View key={st.id} style={styles.statCard}>
@@ -247,7 +504,7 @@ export default function AlumniScreen() {
                 ))}
               </View>
 
-              {/* Interactive Network Map Card */}
+              
               <View style={styles.mapContainerCard}>
                 <View style={styles.mapCardHeader}>
                   <View style={styles.mapTitleRow}>
@@ -255,7 +512,7 @@ export default function AlumniScreen() {
                     <Text style={styles.mapTitleText}>{GLOBAL_ALUMNI_DATA.mapTitle}</Text>
                   </View>
 
-                  {/* Legend */}
+                  
                   <View style={styles.legendRow}>
                     {(GLOBAL_ALUMNI_DATA.legend || []).map((leg, lIdx) => (
                       <View key={lIdx} style={styles.legendItem}>
@@ -269,7 +526,7 @@ export default function AlumniScreen() {
                   </Text>
                 </View>
 
-                {/* State & City Breakdown Nodes */}
+                
                 <View style={styles.statesList}>
                   {(GLOBAL_ALUMNI_DATA.statesData || []).map((stNode, sIdx) => (
                     <View key={sIdx} style={styles.stateBlock}>
@@ -283,7 +540,7 @@ export default function AlumniScreen() {
                         </View>
                       </View>
 
-                      {/* Cities Chips */}
+                      
                       <View style={styles.citiesRow}>
                         {stNode.cities.map((ct, cIdx) => (
                           <TouchableOpacity
@@ -308,7 +565,7 @@ export default function AlumniScreen() {
                 </View>
               </View>
 
-              {/* Regional Chapters */}
+              
               <Text style={styles.subHeadingText}>Regional Chapters & Diaspora</Text>
               {(GLOBAL_ALUMNI_DATA.chapters || []).map((ch, idx) => (
                 <View key={idx} style={styles.chapterCard}>
@@ -328,7 +585,7 @@ export default function AlumniScreen() {
           </View>
         )}
 
-        {/* TAB 5: COLLEGE OF HORTICULTURE */}
+        
         {activeTab === 'horticulture' && (
           <View>
             <AlumniHeaderHero
@@ -343,7 +600,7 @@ export default function AlumniScreen() {
             />
 
             <View style={styles.sectionWrap}>
-              {/* College Sub-Navbar Controls */}
+              
               <View style={styles.collegeActionBar}>
                 <View style={styles.collegeMembersPill}>
                   <Ionicons name="people" size={13} color={COLORS.primary} />
@@ -362,7 +619,7 @@ export default function AlumniScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Alumni Member Cards */}
+              
               {HORTICULTURE_COLLEGE_DATA.alumni.map((alum) => (
                 <AlumniCard key={alum.id} alumnus={alum} />
               ))}
@@ -370,7 +627,7 @@ export default function AlumniScreen() {
           </View>
         )}
 
-        {/* TAB 6: COLLEGE OF AGRICULTURE */}
+        
         {activeTab === 'agriculture' && (
           <View>
             <AlumniHeaderHero
@@ -385,7 +642,7 @@ export default function AlumniScreen() {
             />
 
             <View style={styles.sectionWrap}>
-              {/* College Sub-Navbar Controls */}
+              
               <View style={styles.collegeActionBar}>
                 <View style={styles.collegeMembersPill}>
                   <Ionicons name="people" size={13} color={COLORS.primary} />
@@ -404,7 +661,7 @@ export default function AlumniScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Pixel-Perfect Empty State Matching Website */}
+              
               <View style={styles.emptyStateCard}>
                 <View style={styles.emptyIconCircle}>
                   <Ionicons name="school" size={32} color={COLORS.primary} />
@@ -424,7 +681,7 @@ export default function AlumniScreen() {
           </View>
         )}
 
-        {/* TAB 7: COLLEGE OF FORESTRY */}
+        
         {activeTab === 'forestry' && (
           <View>
             <AlumniHeaderHero
@@ -439,7 +696,7 @@ export default function AlumniScreen() {
             />
 
             <View style={styles.sectionWrap}>
-              {/* College Sub-Navbar Controls */}
+              
               <View style={styles.collegeActionBar}>
                 <View style={styles.collegeMembersPill}>
                   <Ionicons name="people" size={13} color={COLORS.primary} />
@@ -458,7 +715,7 @@ export default function AlumniScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Alumni Member Cards */}
+              
               {FORESTRY_COLLEGE_DATA.alumni.map((alum) => (
                 <AlumniCard key={alum.id} alumnus={alum} />
               ))}
@@ -466,7 +723,7 @@ export default function AlumniScreen() {
           </View>
         )}
 
-        {/* TAB 8: BY COLLEGES (OVERVIEW) */}
+        
         {activeTab === 'colleges' && (
           <View>
             <AlumniHeaderHero
@@ -1043,5 +1300,65 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  directoryBannerCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: SPACING.md,
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.md,
+    flexDirection: 'column',
+    gap: 10,
+    ...SHADOWS.small,
+  },
+  directoryBannerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  directoryBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#071D3F',
+  },
+  directoryBannerSubtitle: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  directoryBannerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0B3B82',
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    borderRadius: RADIUS.pill,
+    gap: 6,
+  },
+  directoryBannerBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  emptyStateBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+  },
+  emptyStateTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#334155',
+    marginTop: 10,
+  },
+  emptyStateSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 4,
   },
 });

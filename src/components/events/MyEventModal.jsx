@@ -51,7 +51,7 @@ export default function MyEventModal({ visible, onClose, onSelectAllEvents, onSe
     >
       <View style={styles.overlay}>
         <View style={styles.dialogCard}>
-          {/* Header */}
+          
           <View style={styles.headerRow}>
             <View style={styles.headerLeft}>
               <View style={styles.headerIconBox}>
@@ -74,9 +74,9 @@ export default function MyEventModal({ visible, onClose, onSelectAllEvents, onSe
             </TouchableOpacity>
           </View>
 
-          {/* 2x2 Options Grid */}
+          
           <View style={styles.gridContainer}>
-            {/* Card 1: Create Event */}
+            
             <TouchableOpacity
               style={styles.optionCard}
               activeOpacity={0.8}
@@ -100,7 +100,7 @@ export default function MyEventModal({ visible, onClose, onSelectAllEvents, onSe
               <Ionicons name="arrow-forward" size={14} color="#94A3B8" />
             </TouchableOpacity>
 
-            {/* Card 2: My Event */}
+            
             <TouchableOpacity
               style={styles.optionCard}
               activeOpacity={0.8}
@@ -121,7 +121,7 @@ export default function MyEventModal({ visible, onClose, onSelectAllEvents, onSe
               <Ionicons name="arrow-forward" size={14} color="#94A3B8" />
             </TouchableOpacity>
 
-            {/* Card 3: All Event */}
+            
             <TouchableOpacity
               style={styles.optionCard}
               activeOpacity={0.8}
@@ -140,7 +140,7 @@ export default function MyEventModal({ visible, onClose, onSelectAllEvents, onSe
               <Ionicons name="arrow-forward" size={14} color="#94A3B8" />
             </TouchableOpacity>
 
-            {/* Card 4: My Ticket */}
+            
             <TouchableOpacity
               style={styles.optionCard}
               activeOpacity={0.8}
@@ -162,11 +162,11 @@ export default function MyEventModal({ visible, onClose, onSelectAllEvents, onSe
             </TouchableOpacity>
           </View>
 
-          {/* Footer Info */}
+          
           <View style={styles.dialogFooter}>
             <Text style={styles.footerBrandText}>VCSG UUHF Alumni Event Command Center</Text>
             <TouchableOpacity onPress={onClose}>
-              {/* <Text style={styles.footerCloseHint}>Tap outside or ✕ to close</Text> */}
+              
             </TouchableOpacity>
           </View>
         </View>

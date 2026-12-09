@@ -99,7 +99,6 @@ export default function CustomTabBar({ state, descriptors, navigation }) {
                 try {
                   router.push(config.path);
                 } catch (pushErr) {
-                  // Fallback
                 }
               }
             }

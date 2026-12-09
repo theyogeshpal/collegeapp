@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,24 +15,82 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PENDING_STORIES_LIST } from '../../constants/storiesData';
+import { adminDashboardApi } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function PendingStoriesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
 
   const topInset = Math.max(
     insets.top,
     Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 20
   );
 
-  const [pendingList, setPendingList] = useState(PENDING_STORIES_LIST);
+  // Access Control: Block non-admin alumni members
+  if (!user?.isAdmin) {
+    return (
+      <View style={[styles.screen, { paddingTop: topInset, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }]}>
+        <View style={styles.restrictedCard}>
+          <View style={styles.restrictedIconBox}>
+            <Ionicons name="lock-closed" size={38} color="#DC2626" />
+          </View>
+          <Text style={styles.restrictedTitle}>Access Restricted</Text>
+          <Text style={styles.restrictedDesc}>
+            The Pending Stories queue is exclusively accessible to Administrators. Alumni members can create stories or view all published stories.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.restrictedPrimaryBtn}
+            onPress={() => router.replace('/all-stories')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="book-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+            <Text style={styles.restrictedPrimaryBtnText}>Go to All Stories</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.restrictedSecondaryBtn}
+            onPress={() => router.replace('/admin')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="home-outline" size={18} color="#0B3B82" style={{ marginRight: 8 }} />
+            <Text style={styles.restrictedSecondaryBtnText}>Back to Portal</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const [pendingList, setPendingList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [showEntriesDropdown, setShowEntriesDropdown] = useState(false);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+
+  useEffect(() => {
+    adminDashboardApi.getStoryRequests(0).then((res) => {
+      if (res?.success && Array.isArray(res.data)) {
+        const mapped = res.data.map((item, idx) => ({
+          id: String(item.id || `story-${idx}`),
+          title: item.title || '',
+          author: item.author?.name || 'Alumni Member',
+          authorRole: 'Alumni',
+          date: item.created_at ? new Date(item.created_at).toLocaleDateString() : 'N/A',
+          excerpt: item.body ? item.body.substring(0, 150) + '...' : '',
+          fullStory: item.body || '',
+          thumbnail: item.thumbnail || null,
+          category: 'Alumni Stories',
+        }));
+        setPendingList(mapped);
+      } else {
+        setPendingList([]);
+      }
+    });
+  }, []);
 
   const filteredList = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -52,9 +110,14 @@ export default function PendingStoriesScreen() {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Approve & Publish',
-          onPress: () => {
-            setPendingList((prev) => prev.filter((p) => p.id !== item.id));
-            Alert.alert('Approved', `"${item.title}" has been approved and published to all alumni.`);
+          onPress: async () => {
+            try {
+              await adminDashboardApi.updateStoryStatus(item.id, 1);
+              setPendingList((prev) => prev.filter((p) => p.id !== item.id));
+              Alert.alert('Approved', `"${item.title}" has been approved and published to all alumni.`);
+            } catch {
+              Alert.alert('Error', 'Failed to approve story on server.');
+            }
           },
         },
       ]
@@ -70,9 +133,14 @@ export default function PendingStoriesScreen() {
         {
           text: 'Reject Submission',
           style: 'destructive',
-          onPress: () => {
-            setPendingList((prev) => prev.filter((p) => p.id !== item.id));
-            Alert.alert('Rejected', `Story submission has been rejected.`);
+          onPress: async () => {
+            try {
+              await adminDashboardApi.updateStoryStatus(item.id, 2);
+              setPendingList((prev) => prev.filter((p) => p.id !== item.id));
+              Alert.alert('Rejected', `Story submission has been rejected.`);
+            } catch {
+              Alert.alert('Error', 'Failed to reject story on server.');
+            }
           },
         },
       ]
@@ -90,7 +158,7 @@ export default function PendingStoriesScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#071D3F" translucent />
 
-      {/* Top App Bar */}
+      
       <View style={[styles.topBar, { paddingTop: topInset + 6 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -119,11 +187,11 @@ export default function PendingStoriesScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Page Title Row */}
+        
         <View style={styles.pageHeaderRow}>
           <View>
             <Text style={styles.pageTitle}>Pending Story</Text>
-            <Text style={styles.pageSubtitle}>alumni.vcsguuhf.ac.in/admin/stories/pending</Text>
+            <Text style={styles.pageSubtitle}>alumni.nccfdemo.com/admin/stories/pending</Text>
           </View>
 
           <TouchableOpacity
@@ -136,11 +204,11 @@ export default function PendingStoriesScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Card Container */}
+        
         <View style={styles.cardContainer}>
-          {/* Controls Bar: Search & Show Entries */}
+          
           <View style={styles.controlsRow}>
-            {/* Search Input (Placeholder 'Search news' as per web) */}
+            
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color="#64748B" style={{ marginRight: 8 }} />
               <TextInput
@@ -157,7 +225,7 @@ export default function PendingStoriesScreen() {
               )}
             </View>
 
-            {/* Entries Dropdown */}
+            
             <View style={styles.entriesWrapper}>
               <Text style={styles.entriesLabel}>Show</Text>
               <TouchableOpacity
@@ -172,7 +240,7 @@ export default function PendingStoriesScreen() {
             </View>
           </View>
 
-          {/* Entries Dropdown Popover */}
+          
           {showEntriesDropdown && (
             <View style={styles.entriesDropdownMenu}>
               {[10, 25, 50, 100].map((num) => (
@@ -200,7 +268,7 @@ export default function PendingStoriesScreen() {
             </View>
           )}
 
-          {/* View Mode Switcher Pill */}
+          
           <View style={styles.viewToggleContainer}>
             <TouchableOpacity
               style={[styles.viewToggleBtn, viewMode === 'cards' && styles.viewToggleBtnActive]}
@@ -245,7 +313,7 @@ export default function PendingStoriesScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* DUAL VIEW: CARDS OR HORIZONTAL TABLE */}
+          
           {viewMode === 'cards' ? (
             <View style={styles.cardsListContainer}>
               {filteredList.length === 0 ? (
@@ -314,13 +382,13 @@ export default function PendingStoriesScreen() {
             </View>
           ) : (
             <>
-              {/* Scroll Hint Badge */}
+              
               <View style={styles.scrollHintBadge}>
                 <Ionicons name="swap-horizontal" size={14} color="#0B3B82" style={{ marginRight: 6 }} />
                 <Text style={styles.scrollHintText}>Swipe horizontally to view all columns</Text>
               </View>
 
-              {/* Horizontal Scrollable Table Container */}
+              
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={true}
@@ -328,7 +396,7 @@ export default function PendingStoriesScreen() {
                 contentContainerStyle={styles.horizontalTableScroll}
               >
                 <View style={styles.tableInnerWrapper}>
-                  {/* Table Header Row: Image | Title | Status | Action */}
+                  
                   <View style={styles.tableHeaderRow}>
                     <Text style={[styles.tableHeaderCell, { width: 80, textAlign: 'center' }]}>Image</Text>
                     <Text style={[styles.tableHeaderCell, { width: 220 }]}>Title</Text>
@@ -336,7 +404,7 @@ export default function PendingStoriesScreen() {
                     <Text style={[styles.tableHeaderCell, { width: 140, textAlign: 'center' }]}>Action</Text>
                   </View>
 
-                  {/* Table Body */}
+                  
                   {filteredList.length === 0 ? (
                     <View style={styles.emptyTableStateRow}>
                       <Text style={styles.emptyTableText}>No data available in table</Text>
@@ -350,7 +418,7 @@ export default function PendingStoriesScreen() {
                           index % 2 === 1 && styles.tableDataRowEven,
                         ]}
                       >
-                        {/* Image Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 80, alignItems: 'center' }]}>
                           {item.image ? (
                             <Image source={item.image} style={styles.tableThumbImg} resizeMode="cover" />
@@ -361,7 +429,7 @@ export default function PendingStoriesScreen() {
                           )}
                         </View>
 
-                        {/* Title Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 220 }]}>
                           <Text style={styles.tableTitleText} numberOfLines={2}>
                             {item.title}
@@ -371,14 +439,14 @@ export default function PendingStoriesScreen() {
                           ) : null}
                         </View>
 
-                        {/* Status Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 110, alignItems: 'center' }]}>
                           <View style={styles.statusPendingBadge}>
                             <Text style={styles.statusPendingText}>{item.status}</Text>
                           </View>
                         </View>
 
-                        {/* Action Column */}
+                        
                         <View style={[styles.tableDataCell, { width: 140, flexDirection: 'row', justifyContent: 'center', gap: 6 }]}>
                           <TouchableOpacity
                             style={[styles.tableActionIconBtn, { backgroundColor: '#F0FDF4' }]}
@@ -404,7 +472,7 @@ export default function PendingStoriesScreen() {
             </>
           )}
 
-          {/* Table Footer: Showing entries & Pagination */}
+          
           <View style={styles.tableFooterRow}>
             <Text style={styles.showingEntriesText}>
               Showing {filteredList.length === 0 ? 0 : 1} to{' '}
@@ -895,5 +963,75 @@ const styles = StyleSheet.create({
   pageNavBtnTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+
+  // Restricted Access View
+  restrictedCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 28,
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 360,
+    elevation: 4,
+    shadowColor: '#071D3F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  restrictedIconBox: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  restrictedTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 10,
+  },
+  restrictedDesc: {
+    fontSize: 13.5,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  restrictedPrimaryBtn: {
+    backgroundColor: '#0B3B82',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  restrictedPrimaryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  restrictedSecondaryBtn: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  restrictedSecondaryBtnText: {
+    color: '#0B3B82',
+    fontWeight: '700',
+    fontSize: 14,
   },
 });
